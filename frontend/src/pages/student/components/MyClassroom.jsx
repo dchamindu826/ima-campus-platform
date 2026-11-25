@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from 'react';
-import LmsPageHeader from './LmsPageHeader';
 import { useNavigate } from 'react-router-dom';
 import axios from '../../../api/axios';
-import { Loader2, BookOpen, Layers, ArrowLeft, ChevronRight, GraduationCap, Component, PlayCircle } from 'lucide-react';
+import { Loader2, BookOpen, Layers, ArrowLeft, ChevronRight, PlayCircle, Radio, Video, CalendarClock, FileText } from 'lucide-react';
+import { PageHead, Pill, Empty } from './sunrise/ui';
+import { useLiveClasses, joinLiveClass, liveTimeLabel } from './sunrise/useLiveClasses';
 import toast from 'react-hot-toast';
 import CourseView from './CourseView';
 
@@ -135,9 +136,7 @@ export default function MyClassroom() {
     const renderGroupedCourses = () => {
         if (!selectedBatch || !selectedBatch.groups) {
             return (
-                <div className="text-center py-12 bg-gradient-to-br from-white/5 to-transparent backdrop-blur-2xl rounded-[2.5rem] border border-white/10 shadow-inner">
-                    <p className="text-white/70 font-bold text-lg">No subjects found for this batch.</p>
-                </div>
+                <div className="sr-card"><Empty icon={BookOpen} title="No subjects found for this batch" /></div>
             );
         }
 
@@ -241,219 +240,200 @@ export default function MyClassroom() {
                 const isMonthly = parseInt(type) === 1;
                 const isInstallment = parseInt(type) === 2;
                 const classLabel = isPaperGroup ? "Paper Class" : "Theory Class";
-                const groupTitle = isMonthly 
+                const groupTitle = isMonthly
                     ? group.name.toLowerCase().includes("monthly payment") ? `${classLabel} - ${group.name}` : `${classLabel} - Monthly Payment (${group.name})`
-                    : isInstallment 
-                        ? `${classLabel} - Installment Payment` 
+                    : isInstallment
+                        ? `${classLabel} - Installment Payment`
                         : `${classLabel} - Full Payment`;
 
-                const badgeColorClass = isPaperGroup
-                    ? "text-amber-300 bg-amber-500/20 border-amber-500/40 shadow-sm shadow-amber-500/20"
-                    : isMonthly 
-                        ? "text-orange-400 bg-orange-500/10 border-orange-500/20" 
-                        : isInstallment 
-                            ? "text-yellow-400 bg-yellow-500/10 border-yellow-500/20"
-                            : "text-blue-300 bg-blue-500/20 border-blue-500/40";
-
                 groupBlocks.push(
-                    <div key={`${gIdx}-${type}`} className="mb-10 last:mb-0">
+                    <section key={`${gIdx}-${type}`} className="sr-card p-5 sm:p-6">
                         <div className="flex flex-col sm:flex-row sm:items-center justify-between mb-4 gap-2">
-                            <div className="flex items-center gap-3">
-                                {isPaperGroup ? (
-                                    <div className="w-8 h-8 rounded-xl bg-amber-500/20 border border-amber-500/30 flex items-center justify-center text-amber-300">
-                                        <BookOpen size={16} />
-                                    </div>
-                                ) : (
-                                    <div className="w-8 h-8 rounded-xl bg-blue-500/20 border border-blue-500/30 flex items-center justify-center text-blue-300">
-                                        <BookOpen size={16} />
-                                    </div>
-                                )}
-                                <h4 className="text-lg font-bold text-white tracking-wide">
-                                    {isPaperGroup ? 'Paper Class Subjects' : 'Theory Class Subjects'}
-                                </h4>
-                            </div>
-                            <div className={`px-4 py-1.5 rounded-xl border ${badgeColorClass} text-[11px] sm:text-xs font-black uppercase tracking-widest inline-block max-w-full truncate`} title={groupTitle}>
-                                {groupTitle}
-                            </div>
+                            <h4 className="m-0 flex items-center gap-2.5 text-[17px] font-extrabold text-[var(--sr-text)]">
+                                <span className={`w-9 h-9 rounded-xl flex items-center justify-center ${isPaperGroup ? 'bg-[var(--sr-orange-soft)] text-[var(--sr-orange-ink)]' : 'bg-[var(--sr-teal-soft)] text-[var(--sr-teal-ink)]'}`}>
+                                    {isPaperGroup ? <FileText size={17} /> : <BookOpen size={17} />}
+                                </span>
+                                {isPaperGroup ? 'Paper class subjects' : 'Theory class subjects'}
+                            </h4>
+                            <Pill tone={isPaperGroup ? 'orange' : isMonthly ? 'teal' : 'navy'} className="max-w-full truncate" title={groupTitle}>{groupTitle}</Pill>
                         </div>
 
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                            {courses.map((course) => {
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                            {courses.map((course, ci) => {
                                 const isPaperCourse = parseInt(course.courseType || group.classType || 1, 10) === 2;
                                 return (
-                                    <div 
-                                        key={course.id} 
-                                        onClick={() => setOpenedCourseId(course.id)} 
-                                        className={`bg-black/40 backdrop-blur-xl border p-5 md:p-6 rounded-[2.5rem] cursor-pointer transition-all duration-500 flex flex-row justify-between items-center gap-4 group shadow-md hover:shadow-2xl hover:-translate-y-1 ${
-                                            isPaperCourse 
-                                                ? 'border-amber-500/30 hover:border-amber-400 hover:bg-amber-950/20 hover:shadow-amber-500/20' 
-                                                : 'border-white/10 hover:border-blue-500 hover:bg-blue-950/20 hover:shadow-blue-500/20'
-                                        }`}
+                                    <button
+                                        type="button"
+                                        key={course.id}
+                                        onClick={() => setOpenedCourseId(course.id)}
+                                        className="text-left rounded-[22px] bg-[var(--sr-card-2)] p-4 sm:p-5 flex items-center gap-4 group cursor-pointer transition-all hover:-translate-y-0.5 hover:shadow-[var(--sr-shadow)]"
                                     >
-                                        <div className="text-left flex flex-col justify-center min-w-0 flex-1">
-                                            <h3 className={`text-xl md:text-2xl font-black text-white transition-colors truncate drop-shadow-md ${
-                                                isPaperCourse ? 'group-hover:text-amber-300' : 'group-hover:text-blue-300'
-                                            }`}>
-                                                {course.name}
-                                            </h3>
-                                        </div>
-                                        <div className={`w-14 h-14 rounded-[1.5rem] bg-gradient-to-br from-white/20 to-white/10 backdrop-blur-lg flex items-center justify-center text-white/90 shrink-0 border border-white/20 transition-all duration-500 shadow-md group-hover:scale-110 ${
-                                            isPaperCourse 
-                                                ? 'group-hover:bg-amber-500 group-hover:text-black group-hover:border-amber-400 group-hover:shadow-amber-500/50' 
-                                                : 'group-hover:bg-blue-600 group-hover:text-white group-hover:border-blue-400 group-hover:shadow-blue-600/50'
-                                        }`}>
-                                            <PlayCircle size={26} />
-                                        </div>
-                                    </div>
+                                        <span className={`w-14 h-14 rounded-2xl flex items-center justify-center text-[13px] font-extrabold shrink-0 ${isPaperCourse ? 'bg-[#F26B25] text-white' : ['bg-[#1DBDB3] text-[#0B1226]', 'bg-[#0B1226] text-white dark:bg-[#24324F]'][ci % 2]}`}>
+                                            {(course.code || course.name || 'S').slice(0, 3).toUpperCase()}
+                                        </span>
+                                        <span className="min-w-0 flex-1">
+                                            <span className="block text-[17px] font-extrabold text-[var(--sr-text)] truncate">{course.name}</span>
+                                            <span className="block text-[12.5px] font-semibold text-[var(--sr-muted)] mt-0.5">{isPaperCourse ? 'Papers & marking' : 'Lessons, recordings & tutes'}</span>
+                                        </span>
+                                        <span className="w-11 h-11 rounded-2xl bg-[var(--sr-card)] text-[var(--sr-orange)] flex items-center justify-center shrink-0 group-hover:bg-[var(--sr-orange)] group-hover:text-white transition-colors">
+                                            <PlayCircle size={22} />
+                                        </span>
+                                    </button>
                                 );
                             })}
                         </div>
-                    </div>
+                    </section>
                 );
             });
 
             return groupBlocks;
         });
 
+        const chip = (active) => `h-10 px-4 rounded-xl text-[13px] font-extrabold transition-colors cursor-pointer ${active ? 'bg-[var(--sr-orange)] text-white' : 'text-[var(--sr-muted)] hover:text-[var(--sr-text)]'}`;
+
         return (
-            <div className="space-y-6">
-                {/* 🔥 Theory vs Paper Class Stream Filter Toolbar 🔥 */}
+            <div className="space-y-5">
                 {(totalTheoryCourses > 0 && totalPaperCourses > 0) && (
-                    <div className="flex flex-wrap items-center gap-3 p-2 bg-black/40 backdrop-blur-xl border border-white/10 rounded-2xl w-max shadow-inner">
-                        <button
-                            onClick={() => setClassTypeFilter('All')}
-                            className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all ${
-                                classTypeFilter === 'All'
-                                    ? 'bg-white text-gray-900 shadow-md scale-105'
-                                    : 'text-white/70 hover:text-white hover:bg-white/10'
-                            }`}
-                        >
-                            All ({totalTheoryCourses + totalPaperCourses})
-                        </button>
-                        <button
-                            onClick={() => setClassTypeFilter('Theory')}
-                            className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all flex items-center gap-1.5 ${
-                                classTypeFilter === 'Theory'
-                                    ? 'bg-blue-600 text-white shadow-md shadow-blue-600/30 scale-105'
-                                    : 'text-blue-300 hover:text-white hover:bg-blue-500/10'
-                            }`}
-                        >
-                            📘 Theory ({totalTheoryCourses})
-                        </button>
-                        <button
-                            onClick={() => setClassTypeFilter('Paper')}
-                            className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all flex items-center gap-1.5 ${
-                                classTypeFilter === 'Paper'
-                                    ? 'bg-amber-500 text-black shadow-md shadow-amber-500/30 scale-105'
-                                    : 'text-amber-300 hover:text-white hover:bg-amber-500/10'
-                            }`}
-                        >
-                            📝 Paper Class ({totalPaperCourses})
-                        </button>
+                    <div className="flex flex-wrap gap-1.5 p-1.5 rounded-2xl bg-[var(--sr-card)] w-fit shadow-[var(--sr-shadow)]">
+                        <button type="button" onClick={() => setClassTypeFilter('All')} className={chip(classTypeFilter === 'All')}>All ({totalTheoryCourses + totalPaperCourses})</button>
+                        <button type="button" onClick={() => setClassTypeFilter('Theory')} className={chip(classTypeFilter === 'Theory')}>📘 Theory ({totalTheoryCourses})</button>
+                        <button type="button" onClick={() => setClassTypeFilter('Paper')} className={chip(classTypeFilter === 'Paper')}>📝 Paper class ({totalPaperCourses})</button>
                     </div>
                 )}
 
                 {!hasAnyCourse ? (
-                    <div className="text-center py-12 bg-gradient-to-br from-white/5 to-transparent backdrop-blur-2xl rounded-[2.5rem] border border-white/10 shadow-inner">
-                        <p className="text-white/70 font-bold text-lg">No {classTypeFilter !== 'All' ? classTypeFilter : ''} subjects found for this selection.</p>
-                    </div>
+                    <div className="sr-card"><Empty icon={BookOpen} title={`No ${classTypeFilter !== 'All' ? classTypeFilter.toLowerCase() + ' ' : ''}subjects for this selection`} /></div>
                 ) : content}
             </div>
         );
     };
 
-    if (loading) return <div className="flex justify-center py-20"><Loader2 className="animate-spin text-red-500" size={40} /></div>;
+    if (loading) return <div className="flex justify-center py-20"><Loader2 className="animate-spin text-[#F26B25]" size={40} /></div>;
 
     if (openedCourseId) {
         return <CourseView courseId={openedCourseId} onBack={handleBack} />;
     }
 
+    const bigTile = 'text-left rounded-[28px] p-6 flex items-center gap-5 cursor-pointer transition-all hover:-translate-y-1 min-h-[150px]';
+
     return (
-        <div className="w-full max-w-6xl mx-auto animate-fade-in pb-20">
-            <LmsPageHeader icon={GraduationCap} eyebrow="Learning" title="My Classroom" subtitle="Access your enrolled subjects, live classes and materials." tone="teal" />
+        <div className="sr-page dark-preserve w-full pb-10">
+            <PageHead eyebrow="Learning" title="My classroom" subtitle="Your subjects, live classes, recordings and papers." />
+
+            <LiveStrip />
 
             {selectionLevel > 0 && (
-                <div className="mb-8 flex flex-col md:flex-row md:items-center gap-4">
-                    <button onClick={handleBack} className="text-white/80 font-bold hover:text-white bg-gradient-to-r from-white/10 to-white/5 backdrop-blur-xl hover:from-white/20 hover:to-white/10 border border-white/10 px-6 py-3 rounded-2xl flex items-center w-max transition-all duration-300 shadow-sm hover:shadow-md hover:-translate-x-1">
-                        <ArrowLeft size={18} className="mr-2" /> Back
+                <div className="mb-5 flex flex-wrap items-center gap-3">
+                    <button type="button" onClick={handleBack} className="h-11 px-4 rounded-2xl bg-[var(--sr-card)] text-[var(--sr-text)] text-[13.5px] font-extrabold flex items-center gap-2 shadow-[var(--sr-shadow)] cursor-pointer hover:-translate-x-0.5 transition-transform">
+                        <ArrowLeft size={17} /> Back
                     </button>
-                    <div className="flex items-center flex-wrap gap-2 text-[10px] md:text-xs font-extrabold text-white/80 uppercase tracking-widest bg-black/20 backdrop-blur-xl border border-white/10 px-5 py-3 rounded-2xl w-full md:w-max shadow-inner">
-                        <span className={selectionLevel >= 1 ? "text-red-500" : ""}>{selectedBusiness?.name}</span>
-                        {selectionLevel >= 2 && <><ChevronRight size={14} className="shrink-0 opacity-50" /> <span className="text-red-500 truncate max-w-[150px] sm:max-w-none">{selectedStream}</span></>}
-                        {selectionLevel >= 3 && <><ChevronRight size={14} className="shrink-0 opacity-50" /> <span className="text-red-500 truncate max-w-[150px] sm:max-w-none">{selectedBatch?.name}</span></>}
+                    <div className="flex items-center flex-wrap gap-1.5 text-[13px] font-bold text-[var(--sr-muted)]">
+                        <span className="text-[var(--sr-text)]">{selectedBusiness?.name}</span>
+                        {selectionLevel >= 2 && <><ChevronRight size={14} /> <span className="text-[var(--sr-text)]">{selectedStream}</span></>}
+                        {selectionLevel >= 3 && <><ChevronRight size={14} /> <span className="text-[var(--sr-orange)]">{selectedBatch?.name}</span></>}
                     </div>
                 </div>
             )}
 
             {selectionLevel === 0 && (
-                <div className="bg-white/10 backdrop-blur-3xl border border-white/30 shadow-2xl rounded-[3rem] p-6 md:p-12">
-                    <h3 className="text-xl md:text-2xl font-extrabold text-white mb-8 flex items-center gap-3"><BookOpen className="text-red-500" /> Select Course</h3>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 md:gap-8">
-                        {businesses.map(biz => (
-                            <div key={biz.id} onClick={() => handleBusinessSelect(biz)} className="bg-gradient-to-b from-white/10 to-white/5 backdrop-blur-xl border border-white/10 hover:border-red-400 p-8 rounded-[2.5rem] flex flex-col items-center cursor-pointer transition-all duration-500 group shadow-lg hover:shadow-2xl hover:-translate-y-2">
-                                <div className="lms-logo-tile dark-preserve w-28 h-28 mb-6 rounded-[1.75rem] bg-[#0b1226] flex items-center justify-center shadow-lg group-hover:scale-105 transition-transform duration-500">
-                                    <img src={getImageUrl(biz.logo)} onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = '/logo.png'; }} className="w-20 h-20 object-contain" alt="" />
-                                </div>
-                                <h4 className="text-xl font-extrabold text-white text-center group-hover:text-red-500 transition-colors">{biz.name}</h4>
-                            </div>
+                businesses.length === 0 ? (
+                    <div className="sr-card"><Empty icon={BookOpen} title="You're not enrolled yet" text="Enroll in a course from Explore courses and it will appear here." /></div>
+                ) : (
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                        {businesses.map((biz, i) => (
+                            <button type="button" key={biz.id} onClick={() => handleBusinessSelect(biz)}
+                                className={`${bigTile} dark-preserve text-white min-h-[190px]`}
+                                style={{ background: i % 2 === 0
+                                    ? 'radial-gradient(420px 220px at 100% 0%, rgba(255,170,122,.45), transparent 60%), linear-gradient(135deg,#F26B25,#C9501A)'
+                                    : 'radial-gradient(420px 220px at 100% 0%, rgba(29,189,179,.40), transparent 60%), linear-gradient(135deg,#0B1226,#1A2547)' }}>
+                                <span className="w-24 h-24 rounded-[24px] bg-white/15 flex items-center justify-center shrink-0">
+                                    <img src={getImageUrl(biz.logo)} onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = '/logo.png'; }} className="w-16 h-16 object-contain" alt="" />
+                                </span>
+                                <span className="min-w-0 flex-1">
+                                    <span className="block text-[24px] font-extrabold leading-tight tracking-[-0.02em]">{biz.name}</span>
+                                    <span className="mt-2 inline-flex items-center gap-1.5 text-[13px] font-bold text-white/80">{biz.batches?.length || 0} batch{biz.batches?.length === 1 ? '' : 'es'} · Open <ChevronRight size={15} /></span>
+                                </span>
+                            </button>
                         ))}
                     </div>
-                </div>
+                )
             )}
 
             {selectionLevel === 1 && (
-                <div className="bg-white/10 backdrop-blur-3xl border border-white/30 shadow-2xl rounded-[3rem] p-6 md:p-12 animate-fade-in">
-                    <h3 className="text-xl md:text-2xl font-extrabold text-white mb-8 flex items-center gap-3"><Component className="text-yellow-500" /> Enrolled Streams</h3>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 md:gap-8">
-                        {getEnrolledStreams(selectedBusiness).map((stream, idx) => (
-                            <div key={idx} onClick={() => { setSelectedStream(stream); setSelectionLevel(2); }} className="bg-gradient-to-r from-white/10 to-white/5 backdrop-blur-xl border border-white/10 hover:border-yellow-500 p-6 md:p-8 rounded-[2.5rem] flex flex-col sm:flex-row items-center gap-6 cursor-pointer transition-all duration-500 group shadow-lg hover:shadow-2xl hover:-translate-y-1">
-                                <h4 className="text-xl font-extrabold text-white group-hover:text-yellow-600 transition-colors uppercase tracking-widest text-center sm:text-left">{stream}</h4>
-                            </div>
-                        ))}
-                    </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                    {getEnrolledStreams(selectedBusiness).map((stream, idx) => (
+                        <button type="button" key={idx} onClick={() => { setSelectedStream(stream); setSelectionLevel(2); }} className={`${bigTile} sr-card`}>
+                            <span className={`w-16 h-16 rounded-2xl flex items-center justify-center shrink-0 ${idx % 2 ? 'bg-[var(--sr-teal-soft)] text-[var(--sr-teal-ink)]' : 'bg-[var(--sr-orange-soft)] text-[var(--sr-orange-ink)]'}`}><Layers size={26} /></span>
+                            <span className="min-w-0 flex-1">
+                                <span className="block text-[21px] font-extrabold text-[var(--sr-text)]">{stream}</span>
+                                <span className="block text-[13px] font-semibold text-[var(--sr-muted)] mt-1">Stream</span>
+                            </span>
+                            <ChevronRight className="text-[var(--sr-muted)]" />
+                        </button>
+                    ))}
                 </div>
             )}
 
             {selectionLevel === 2 && (
-                <div className="bg-white/10 backdrop-blur-3xl border border-white/30 shadow-2xl rounded-[3rem] p-6 md:p-12 animate-fade-in">
-                    <h3 className="text-xl md:text-2xl font-extrabold text-white mb-8 flex items-center gap-3"><Layers className="text-red-500" /> Enrolled Batches</h3>
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6 md:gap-8">
-                        {getFilteredBatches().map(batch => (
-                            <div key={batch.id} onClick={() => { setSelectedBatch(batch); setSelectionLevel(3); setActiveStream(selectedStream); }} className="bg-gradient-to-br from-white/10 to-white/5 backdrop-blur-xl border border-white/10 hover:border-red-400 p-6 md:p-8 rounded-[2.5rem] flex flex-col sm:flex-row items-center gap-6 cursor-pointer transition-all duration-500 group shadow-lg hover:shadow-2xl hover:-translate-y-1">
-                                <div className="w-20 h-20 bg-black/20 backdrop-blur-xl rounded-[1.5rem] p-4 border border-white/20 shrink-0 shadow-inner group-hover:rotate-3 transition-transform duration-500">
-                                    <img src={getImageUrl(batch.logo || selectedBusiness?.logo)} onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = '/logo.png'; }} className="w-full h-full object-contain" alt="" />
-                                </div>
-                                <div className="text-center sm:text-left min-w-0">
-                                    <h4 className="text-xl font-extrabold text-white group-hover:text-red-500 transition-colors truncate">{batch.name}</h4>
-                                    <p className="text-xs text-white/80 font-bold mt-2 bg-white/10 backdrop-blur-md border border-white/30 px-4 py-1.5 rounded-xl w-max mx-auto sm:mx-0 shadow-sm">Click to view subjects</p>
-                                </div>
-                            </div>
-                        ))}
-                    </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                    {getFilteredBatches().map(batch => (
+                        <button type="button" key={batch.id} onClick={() => { setSelectedBatch(batch); setSelectionLevel(3); setActiveStream(selectedStream); }} className={`${bigTile} sr-card`}>
+                            <span className="dark-preserve w-20 h-20 rounded-[22px] bg-[#0B1226] p-3.5 flex items-center justify-center shrink-0">
+                                <img src={getImageUrl(batch.logo || selectedBusiness?.logo)} onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = '/logo.png'; }} className="w-full h-full object-contain" alt="" />
+                            </span>
+                            <span className="min-w-0 flex-1">
+                                <span className="block text-[21px] font-extrabold text-[var(--sr-text)] truncate">{batch.name}</span>
+                                <span className="block text-[13px] font-semibold text-[var(--sr-muted)] mt-1">View subjects</span>
+                            </span>
+                            <ChevronRight className="text-[var(--sr-muted)]" />
+                        </button>
+                    ))}
                 </div>
             )}
 
             {selectionLevel === 3 && (
-                <div className="bg-white/10 backdrop-blur-3xl border border-white/30 shadow-2xl rounded-[3rem] p-6 md:p-12 animate-fade-in">
-                    <div className="mb-10">
-                        <h4 className="text-sm font-bold text-white/80 font-medium mb-4 uppercase tracking-wider">Filter by Stream</h4>
-                        <div className="flex flex-wrap gap-3">
-                            {['All', ...Array.from(new Set(selectedBatch?.groups?.flatMap(g => g.courses?.map(c => c.stream).filter(Boolean))))].map(stream => (
-                                <button key={stream} onClick={() => setActiveStream(stream)}
-                                    className={`px-6 py-3 rounded-[1rem] font-extrabold text-xs transition-all duration-300 shadow-sm hover:shadow-md ${activeStream === stream
-                                        ? 'bg-red-600 text-white border border-red-500 scale-105'
-                                        : 'bg-gradient-to-br from-white/10 to-white/5 backdrop-blur-xl border border-white/10 text-white/80 hover:from-white/20 hover:to-white/10 hover:text-white hover:-translate-y-1'
-                                        }`}>
-                                    {stream}
-                                </button>
-                            ))}
-                        </div>
-                    </div>
-
-                    <div className="flex flex-col">
-                        {renderGroupedCourses()}
-                    </div>
+                <div className="space-y-5">
+                    {(() => {
+                        const streams = Array.from(new Set(selectedBatch?.groups?.flatMap(g => g.courses?.map(c => c.stream).filter(Boolean))));
+                        if (streams.length === 0) return null;
+                        return (
+                            <div className="flex flex-wrap gap-2">
+                                {['All', ...streams].map(stream => (
+                                    <button type="button" key={stream} onClick={() => setActiveStream(stream)}
+                                        className={`h-10 px-4 rounded-xl text-[13px] font-extrabold transition-colors cursor-pointer ${activeStream === stream ? 'bg-[var(--sr-navy)] text-white dark:bg-white dark:text-[#0B1226]' : 'bg-[var(--sr-card)] text-[var(--sr-muted)] hover:text-[var(--sr-text)]'}`}>
+                                        {stream}
+                                    </button>
+                                ))}
+                            </div>
+                        );
+                    })()}
+                    {renderGroupedCourses()}
                 </div>
+            )}
+        </div>
+    );
+}
+
+/** Live now / next live strip with the attendance-marking Join button. */
+function LiveStrip() {
+    const { liveNow, next, reload } = useLiveClasses();
+    const live = liveNow || next;
+    if (!live) return null;
+    return (
+        <div className={`mb-5 rounded-[24px] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center gap-4 ${liveNow ? 'dark-preserve text-white' : 'sr-card'}`}
+            style={liveNow ? { background: 'linear-gradient(135deg,#F26B25,#D9521A)' } : undefined}>
+            <span className={`w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 ${liveNow ? 'bg-white text-[#F26B25]' : 'bg-[var(--sr-teal-soft)] text-[var(--sr-teal-ink)]'}`}>
+                {liveNow ? <Radio size={22} className="animate-pulse" /> : <CalendarClock size={22} />}
+            </span>
+            <div className="min-w-0 flex-1">
+                <div className={`text-[11.5px] font-extrabold uppercase tracking-[0.1em] ${liveNow ? 'text-white/80' : 'text-[var(--sr-muted)]'}`}>{liveNow ? 'Live now' : 'Next live class'}{live.attended ? ' · ✓ attendance marked' : ''}</div>
+                <div className={`text-[16px] font-extrabold truncate ${liveNow ? '' : 'text-[var(--sr-text)]'}`}>{live.title || live.courseName}</div>
+                <div className={`text-[12.5px] truncate ${liveNow ? 'text-white/75' : 'text-[var(--sr-muted)]'}`}>{liveTimeLabel(live)}</div>
+            </div>
+            {liveNow && (
+                <button type="button" onClick={() => joinLiveClass(liveNow, reload)} className="h-11 px-5 rounded-2xl bg-white text-[#C24A12] font-extrabold text-[14px] flex items-center justify-center gap-2 cursor-pointer">
+                    <Video size={17} /> Join & mark attendance
+                </button>
             )}
         </div>
     );

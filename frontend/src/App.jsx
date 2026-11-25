@@ -27,6 +27,7 @@ import WhatsAppPermissionPopup from './components/common/WhatsAppPermissionPopup
 import { ThemeProvider } from './contexts/ThemeContext';
 import MonthlyRoster from './pages/class_coordinator/staff/MonthlyRoster';
 import AnnouncementsManager from './pages/admin/AnnouncementsManager';
+import ClassWallManager from './pages/admin/ClassWallManager';
 import SystemTasksAdmin from './pages/admin/SystemTasksAdmin';
 
 // Call Handling Context & UI
@@ -298,6 +299,7 @@ export default function App() {
               <Route path="/manager/tute-stock" element={<LecturerTuteStockCalendar loggedInUser={loggedInUser} />} />
               <Route path="/coordinator/tute-stock" element={<LecturerTuteStockCalendar loggedInUser={loggedInUser} />} />
               <Route path="/admin/announcements" element={<AnnouncementsManager loggedInUser={loggedInUser} />} />
+              <Route path="/admin/class-wall" element={<ClassWallManager loggedInUser={loggedInUser} />} />
               <Route path="/coordinator/dashboard" element={<CoordinatorDashboard loggedInUser={loggedInUser} />} />
               <Route path="/finance/dashboard" element={<FinanceOverview />} />
               <Route path="/call-center/dashboard/:tab?" element={<CallCenterManagerDashboard />} />

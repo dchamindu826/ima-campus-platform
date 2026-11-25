@@ -1770,3 +1770,60 @@ model PettyCashAuditLog {
   @@index([userId])
   @@index([action])
 }
+
+// ==========================================================================
+// STUDENT COMMUNITY (Class Wall, Live Attendance)
+// New tables only — no change to existing tables. Apply with: npx prisma db push
+// ==========================================================================
+model ClassPost {
+  id          Int      @id @default(autoincrement())
+  businessId  Int?
+  batchId     Int?
+  courseId    Int?
+  authorId    Int?
+  authorName  String?
+  authorRole  String?
+  body        String   @db.Text
+  image       String?
+  linkUrl     String?  @db.Text
+  isPinned    Boolean  @default(false)
+  isHidden    Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  reactions ClassPostReaction[]
+
+  @@index([batchId])
+  @@index([businessId])
+}
+
+model ClassPostReaction {
+  id        Int       @id @default(autoincrement())
+  postId    Int
+  post      ClassPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  userId    Int
+  emoji     String    @db.VarChar(16)
+  createdAt DateTime  @default(now())
+
+  @@unique([postId, userId])
+  @@index([postId])
+}
+
+model LiveAttendance {
+  id         Int       @id @default(autoincrement())
+  studentId  Int
+  sourceType String    @db.VarChar(16) // "content" | "timetable"
+  sourceId   Int
+  batchId    Int?
+  title      String?
+  courseName String?
+  classDate  DateTime?
+  startTime  String?
+  joinCount  Int       @default(1)
+  firstJoinAt DateTime @default(now())
+  lastJoinAt DateTime  @default(now())
+
+  @@unique([studentId, sourceType, sourceId])
+  @@index([studentId])
+  @@index([sourceType, sourceId])
+}

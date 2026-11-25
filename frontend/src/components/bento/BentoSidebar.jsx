@@ -48,6 +48,7 @@ import {
   Clapperboard,
   ChevronRight,
   ChevronLeft,
+  MessageSquareHeart,
 } from 'lucide-react';
 
 export default function BentoSidebar({
@@ -132,6 +133,7 @@ export default function BentoSidebar({
         { label: 'Staff Roster', path: '/workspace/roster', aliasPaths: ['/admin/roster'], icon: <CalendarDays size={17} /> },
         { label: 'System Tasks & Issues', path: '/admin/system-tasks', icon: <CheckSquare size={17} /> },
         { label: 'Announcements & Events', path: '/admin/announcements', icon: <Megaphone size={17} /> },
+        { label: 'Class Wall', path: '/admin/class-wall', icon: <MessageSquareHeart size={17} /> },
         { label: 'Database Manager', path: '/admin/database', icon: <Database size={17} /> },
       ],
     },

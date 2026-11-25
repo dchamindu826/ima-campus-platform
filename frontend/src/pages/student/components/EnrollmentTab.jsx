@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useLocation, useNavigate } from 'react-router-dom';
 import axios from '../../../api/axios';
-import { UploadCloud, CreditCard, ChevronRight, Wallet, ArrowLeft, ArrowRight, CheckCircle, Tag, X, Info, Camera, Ban, Paperclip, User, BookOpen, MonitorPlay, FileSignature, Calculator, Stethoscope } from 'lucide-react';
+import { UploadCloud, CreditCard, ChevronRight, Wallet, ArrowLeft, ArrowRight, CheckCircle, Tag, X, Info, Camera, Ban, Paperclip, User, BookOpen, MonitorPlay, FileSignature, Calculator, Stethoscope, Sparkles, ShieldCheck, Check, CalendarClock } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useTheme } from '../../../contexts/ThemeContext';
 
@@ -726,8 +726,10 @@ const EnrollmentTab = ({ businesses, setActiveTab }) => {
   }, 0);
 
   const getBasePayable = () => {
-      return finalPaymentType === 'installment' && availableInstallmentPlan 
-          ? Number(JSON.parse(availableInstallmentPlan.details)[0]?.amount || 0) 
+      const eligiblePlan = checkInstallmentEligibility();
+      const plan = availableInstallmentPlan || eligiblePlan;
+      return finalPaymentType === 'installment' && plan 
+          ? Number(JSON.parse(plan.details)[0]?.amount || 0) 
           : calculateTotal();
   };
 
@@ -757,6 +759,10 @@ const EnrollmentTab = ({ businesses, setActiveTab }) => {
       const eligiblePlan = checkInstallmentEligibility();
       if (eligiblePlan) {
           setAvailableInstallmentPlan(eligiblePlan);
+          if (finalPaymentType) {
+              setShowPaymentModal(true);
+              return;
+          }
           setShowInstallmentPrompt(true); 
       } else {
           setFinalPaymentType('pay_full');
@@ -1411,7 +1417,7 @@ const EnrollmentTab = ({ businesses, setActiveTab }) => {
                     );
                 })()}
 
-                {/* STEP 2: ASYMMETRIC BENTO CLASS FORMAT (THEORY VS PAPER) */}
+                {/* STEP 2: BALANCED CENTERED CLASS FORMAT (THEORY VS PAPER) */}
                 {selectionLevel === 2 && selectedBatch && (() => {
                     const counts = getBatchCourseCounts(selectedBatch);
                     const streamLogo = selectedBusiness?.programme?.logo || selectedBusiness?.logo;
@@ -1427,135 +1433,190 @@ const EnrollmentTab = ({ businesses, setActiveTab }) => {
                     )).slice(0, 4);
 
                     return (
-                    <div className="space-y-5 w-full max-w-6xl mx-auto animate-fade-in">
+                    <div className="space-y-6 w-full max-w-5xl mx-auto animate-fade-in">
                       {/* Bento Context Header */}
                       <div
-                        className="rounded-[26px] border border-blue-200/70 dark:border-white/10 p-5 sm:p-6 flex items-center gap-4 shadow-sm"
+                        className="rounded-[28px] border border-blue-200/70 dark:border-white/10 p-5 sm:p-6 flex items-center justify-between gap-4 shadow-sm"
                         style={{
                           background: isDarkMode
                             ? 'linear-gradient(135deg, #0D1830 0%, #0F2347 100%)'
                             : 'linear-gradient(135deg, #EFF6FF 0%, #FFFFFF 55%, #FFF5EC 100%)'
                         }}
                       >
-                        <div className="w-14 h-14 rounded-2xl bg-white dark:bg-[#091022] border border-slate-200 dark:border-white/15 flex items-center justify-center shrink-0 overflow-hidden shadow-sm">
-                          {renderLogoMedia(selectedBatch.logo || streamLogo, '🎓', 'w-full h-full object-cover', 'text-3xl leading-none')}
-                        </div>
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <span className="text-[10px] font-black uppercase tracking-widest text-[#F26B25]">Step 2 · Class Format</span>
-                            {selectedBatch.yearTitle && (
-                              <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-md bg-orange-500/10 text-[#F26B25]">
-                                {selectedBatch.yearTitle}
-                              </span>
-                            )}
+                        <div className="flex items-center gap-4 min-w-0">
+                          <div className="w-14 h-14 rounded-2xl bg-white dark:bg-[#091022] border border-slate-200 dark:border-white/15 flex items-center justify-center shrink-0 overflow-hidden shadow-sm">
+                            {renderLogoMedia(selectedBatch.logo || streamLogo, '🎓', 'w-full h-full object-cover', 'text-3xl leading-none')}
                           </div>
-                          <h2 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight truncate">
-                            {selectedBatch.name}
-                          </h2>
-                          <p className="text-xs text-slate-600 dark:text-slate-300 font-medium mt-0.5">
-                            Pick whether you want to enroll in Theory classes or timed Paper sessions
-                          </p>
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <span className="text-[10px] font-black uppercase tracking-widest text-[#F26B25]">Step 2 · Class Format</span>
+                              {selectedBatch.yearTitle && (
+                                <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-md bg-orange-500/10 text-[#F26B25]">
+                                  {selectedBatch.yearTitle}
+                                </span>
+                              )}
+                            </div>
+                            <h2 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight truncate">
+                              {selectedBatch.name}
+                            </h2>
+                            <p className="text-xs text-slate-600 dark:text-slate-300 font-medium mt-0.5">
+                              Pick whether you want to enroll in Theory classes or timed Paper sessions
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="hidden sm:flex items-center gap-2">
+                          {selectedBatch.bundleOffer && (
+                            <span className="text-[11px] font-extrabold px-3 py-1 rounded-xl bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20">
+                              Combo Discounts
+                            </span>
+                          )}
+                          {selectedBatch.installmentPlan && (
+                            <span className="text-[11px] font-extrabold px-3 py-1 rounded-xl bg-teal-500/10 text-teal-700 dark:text-[#45D9CF] border border-teal-500/20">
+                              Installments
+                            </span>
+                          )}
                         </div>
                       </div>
 
-                      {/* Asymmetric 7 / 5 Bento Split */}
-                      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
-                        {/* Left Featured Tile (7 cols): Theory Class */}
-                        <button
-                          type="button"
+                      {/* Large Symmetrical Centered 2-Card Layout */}
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-6 sm:gap-8 items-stretch">
+                        {/* Theory Class Card */}
+                        <div
                           onClick={() => handleClassTypeSelect('theory')}
-                          className="lg:col-span-7 group text-left rounded-[28px] bg-white dark:bg-[#0D1830] border border-slate-200 dark:border-white/10 hover:border-blue-500 dark:hover:border-blue-400 p-6 sm:p-8 shadow-sm hover:shadow-2xl transition-all duration-300 flex flex-col justify-between gap-6 cursor-pointer hover:-translate-y-1"
+                          className="group relative rounded-[32px] bg-white dark:bg-[#0D1830] border-2 border-slate-200/90 dark:border-white/10 hover:border-blue-500 dark:hover:border-blue-400 p-7 sm:p-9 shadow-sm hover:shadow-2xl transition-all duration-300 flex flex-col justify-between cursor-pointer hover:-translate-y-1.5"
                         >
-                          <div className="flex items-start justify-between gap-4">
-                            <div className="w-16 h-16 rounded-2xl bg-blue-500/15 text-blue-600 dark:text-blue-400 border border-blue-500/25 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
-                              <BookOpen size={32} strokeWidth={1.8} />
-                            </div>
-                            <span className="px-3 py-1 rounded-full text-[11px] font-black uppercase tracking-wider bg-blue-500/15 text-blue-700 dark:text-blue-300 border border-blue-500/25">
-                              {counts.theoryCount} Subject{counts.theoryCount === 1 ? '' : 's'}
-                            </span>
-                          </div>
-
-                          <div className="space-y-3">
-                            <h3 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-300 transition-colors">
-                              Theory Class
-                            </h3>
-                            <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed font-medium">
-                              Full A/L syllabus lectures, structured unit notes, recordings, and guided concept coverage.
-                            </p>
-
-                            {theoryPreview.length > 0 && (
-                              <div className="flex flex-wrap gap-1.5 pt-2">
-                                {theoryPreview.map((sName, idx) => (
-                                  <span key={idx} className="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-[#091022] text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-white/10">
-                                    {sName}
-                                  </span>
-                                ))}
+                          <div className="space-y-6">
+                            <div className="flex items-start justify-between gap-4">
+                              <div className="w-16 h-16 rounded-2xl bg-blue-500/15 text-blue-600 dark:text-blue-400 border border-blue-500/25 flex items-center justify-center shrink-0 group-hover:scale-105 group-hover:bg-blue-600 group-hover:text-white transition-all">
+                                <BookOpen size={32} strokeWidth={2} />
                               </div>
-                            )}
-                          </div>
-
-                          <div className="pt-4 border-t border-slate-100 dark:border-white/10 flex items-center justify-between">
-                            <span className="text-xs font-bold text-slate-500 dark:text-slate-400">Live &amp; On-Demand Syllabus</span>
-                            <span className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-blue-600 text-white text-xs font-black shadow-sm group-hover:bg-blue-500 transition-colors">
-                              Select Theory <ArrowRight size={14} />
-                            </span>
-                          </div>
-                        </button>
-
-                        {/* Right Stacked Column (5 cols): Paper Class + Perks Mini-Tile */}
-                        <div className="lg:col-span-5 flex flex-col gap-5">
-                          <button
-                            type="button"
-                            onClick={() => handleClassTypeSelect('paper')}
-                            className="flex-1 group text-left rounded-[28px] bg-white dark:bg-[#0D1830] border border-slate-200 dark:border-white/10 hover:border-amber-500 dark:hover:border-amber-400 p-6 shadow-sm hover:shadow-2xl transition-all duration-300 flex flex-col justify-between gap-4 cursor-pointer hover:-translate-y-1"
-                          >
-                            <div className="flex items-start justify-between gap-3">
-                              <div className="w-13 h-13 rounded-2xl bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/25 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
-                                <FileSignature size={26} strokeWidth={1.8} />
-                              </div>
-                              <span className="px-3 py-1 rounded-full text-[11px] font-black uppercase tracking-wider bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/25">
-                                {counts.paperCount} Subject{counts.paperCount === 1 ? '' : 's'}
+                              <span className="px-3.5 py-1.5 rounded-full text-xs font-black uppercase tracking-wider bg-blue-500/15 text-blue-700 dark:text-blue-300 border border-blue-500/25">
+                                {counts.theoryCount} Subject{counts.theoryCount === 1 ? '' : 's'}
                               </span>
                             </div>
 
-                            <div className="space-y-2">
-                              <h3 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white group-hover:text-amber-600 dark:group-hover:text-amber-300 transition-colors">
-                                Paper Class
+                            <div className="space-y-3">
+                              <h3 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
+                                Theory Class
                               </h3>
-                              <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed font-medium">
-                                Timed exam papers, structured marking discussions, and rank evaluations.
+                              <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed font-medium">
+                                Full A/L syllabus lectures, structured unit notes, recordings, and comprehensive guided concept coverage.
                               </p>
-                              {paperPreview.length > 0 && (
-                                <div className="flex flex-wrap gap-1.5 pt-1">
-                                  {paperPreview.map((sName, idx) => (
-                                    <span key={idx} className="text-[11px] font-bold px-2.5 py-0.5 rounded-lg bg-slate-100 dark:bg-[#091022] text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-white/10">
+                            </div>
+
+                            {/* Features list */}
+                            <div className="space-y-2.5 pt-2 border-t border-slate-100 dark:border-white/10">
+                              <div className="flex items-center gap-2 text-xs font-bold text-slate-700 dark:text-slate-200">
+                                <CheckCircle size={15} className="text-blue-500 shrink-0" />
+                                <span>Complete Syllabus Lectures &amp; Live Sessions</span>
+                              </div>
+                              <div className="flex items-center gap-2 text-xs font-bold text-slate-700 dark:text-slate-200">
+                                <CheckCircle size={15} className="text-blue-500 shrink-0" />
+                                <span>Printed &amp; Downloadable Unit Tutes Included</span>
+                              </div>
+                              <div className="flex items-center gap-2 text-xs font-bold text-slate-700 dark:text-slate-200">
+                                <CheckCircle size={15} className="text-blue-500 shrink-0" />
+                                <span>24/7 Unlimited Video Class Recordings</span>
+                              </div>
+                            </div>
+
+                            {theoryPreview.length > 0 && (
+                              <div className="pt-2">
+                                <span className="block text-[10px] font-black uppercase tracking-wider text-slate-400 mb-2">Available Subjects</span>
+                                <div className="flex flex-wrap gap-1.5">
+                                  {theoryPreview.map((sName, idx) => (
+                                    <span key={idx} className="text-[11px] font-bold px-3 py-1 rounded-xl bg-slate-100 dark:bg-[#091022] text-slate-700 dark:text-slate-200 border border-slate-200/90 dark:border-white/10">
                                       {sName}
                                     </span>
                                   ))}
                                 </div>
-                              )}
-                            </div>
-
-                            <div className="pt-3 border-t border-slate-100 dark:border-white/10 flex items-center justify-between">
-                              <span className="text-xs font-bold text-slate-500 dark:text-slate-400">Exam Prep</span>
-                              <span className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-500 text-[#0E1A33] text-xs font-black shadow-sm">
-                                Select Paper <ArrowRight size={14} />
-                              </span>
-                            </div>
-                          </button>
-
-                          <div className="rounded-[22px] bg-slate-50 dark:bg-[#091022] border border-slate-200 dark:border-white/10 p-4 flex items-center justify-between gap-3">
-                            <div>
-                              <span className="block text-[10px] font-black uppercase tracking-widest text-slate-400">Intake Features</span>
-                              <span className="text-xs font-bold text-slate-800 dark:text-slate-200">
-                                {selectedBatch.bundleOffer ? 'Combo Bundle Discounts Active' : 'Flexible Monthly & Full Billing'}
-                              </span>
-                            </div>
-                            {selectedBatch.installmentPlan && (
-                              <span className="text-[10px] font-black uppercase px-2.5 py-1 rounded-lg bg-teal-500/15 text-teal-700 dark:text-[#45D9CF] border border-teal-500/25 shrink-0">
-                                Installments
-                              </span>
+                              </div>
                             )}
+                          </div>
+
+                          <div className="pt-6 mt-6 border-t border-slate-100 dark:border-white/10 flex items-center justify-between gap-3">
+                            <span className="text-xs font-bold text-slate-500 dark:text-slate-400">Live &amp; On-Demand Syllabus</span>
+                            <button
+                              type="button"
+                              onClick={(e) => { e.stopPropagation(); handleClassTypeSelect('theory'); }}
+                              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-blue-600 text-white text-xs font-black shadow-md hover:bg-blue-500 transition-colors cursor-pointer"
+                            >
+                              Select Theory <ArrowRight size={15} />
+                            </button>
+                          </div>
+                        </div>
+
+                        {/* Paper Class Card */}
+                        <div
+                          onClick={() => handleClassTypeSelect('paper')}
+                          className="group relative rounded-[32px] bg-white dark:bg-[#0D1830] border-2 border-slate-200/90 dark:border-white/10 hover:border-amber-500 dark:hover:border-amber-400 p-7 sm:p-9 shadow-sm hover:shadow-2xl transition-all duration-300 flex flex-col justify-between cursor-pointer hover:-translate-y-1.5"
+                        >
+                          <div className="space-y-6">
+                            <div className="flex items-start justify-between gap-4">
+                              <div className="w-16 h-16 rounded-2xl bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/25 flex items-center justify-center shrink-0 group-hover:scale-105 group-hover:bg-amber-500 group-hover:text-slate-900 transition-all">
+                                <FileSignature size={32} strokeWidth={2} />
+                              </div>
+                              <span className="px-3.5 py-1.5 rounded-full text-xs font-black uppercase tracking-wider bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/25">
+                                {counts.paperCount} Subject{counts.paperCount === 1 ? '' : 's'}
+                              </span>
+                            </div>
+
+                            <div className="space-y-3">
+                              <h3 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white group-hover:text-amber-600 dark:group-hover:text-amber-400 transition-colors">
+                                Paper Class
+                              </h3>
+                              <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed font-medium">
+                                Timed exam papers, structured marking discussions, model answers, and islandwide rank evaluations.
+                              </p>
+                            </div>
+
+                            {/* Features list */}
+                            <div className="space-y-2.5 pt-2 border-t border-slate-100 dark:border-white/10">
+                              <div className="flex items-center gap-2 text-xs font-bold text-slate-700 dark:text-slate-200">
+                                <CheckCircle size={15} className="text-amber-500 shrink-0" />
+                                <span>Real Exam-Condition Timed Papers</span>
+                              </div>
+                              <div className="flex items-center gap-2 text-xs font-bold text-slate-700 dark:text-slate-200">
+                                <CheckCircle size={15} className="text-amber-500 shrink-0" />
+                                <span>Detailed Marking Schemes &amp; Video Discussions</span>
+                              </div>
+                              <div className="flex items-center gap-2 text-xs font-bold text-slate-700 dark:text-slate-200">
+                                <CheckCircle size={15} className="text-amber-500 shrink-0" />
+                                <span>Individual Mark Analysis &amp; Rank Tracking</span>
+                              </div>
+                            </div>
+
+                            {paperPreview.length > 0 ? (
+                              <div className="pt-2">
+                                <span className="block text-[10px] font-black uppercase tracking-wider text-slate-400 mb-2">Available Subjects</span>
+                                <div className="flex flex-wrap gap-1.5">
+                                  {paperPreview.map((sName, idx) => (
+                                    <span key={idx} className="text-[11px] font-bold px-3 py-1 rounded-xl bg-slate-100 dark:bg-[#091022] text-slate-700 dark:text-slate-200 border border-slate-200/90 dark:border-white/10">
+                                      {sName}
+                                    </span>
+                                  ))}
+                                </div>
+                              </div>
+                            ) : (
+                              <div className="pt-2">
+                                <span className="block text-[10px] font-black uppercase tracking-wider text-slate-400 mb-2">Focus</span>
+                                <span className="inline-block text-[11px] font-bold px-3 py-1 rounded-xl bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-500/20">
+                                  Exam Simulation &amp; Discussions
+                                </span>
+                              </div>
+                            )}
+                          </div>
+
+                          <div className="pt-6 mt-6 border-t border-slate-100 dark:border-white/10 flex items-center justify-between gap-3">
+                            <span className="text-xs font-bold text-slate-500 dark:text-slate-400">Exam Prep &amp; Evaluation</span>
+                            <button
+                              type="button"
+                              onClick={(e) => { e.stopPropagation(); handleClassTypeSelect('paper'); }}
+                              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-amber-500 text-[#0E1A33] text-xs font-black shadow-md hover:bg-amber-400 transition-colors cursor-pointer"
+                            >
+                              Select Paper <ArrowRight size={15} />
+                            </button>
                           </div>
                         </div>
                       </div>
@@ -1563,7 +1624,7 @@ const EnrollmentTab = ({ businesses, setActiveTab }) => {
                     );
                 })()}
 
-                {/* STEP 3: ASYMMETRIC BENTO PAYMENT PLAN (ONE-TIME VS MONTHLY) */}
+                {/* STEP 3: BALANCED CENTERED PAYMENT PLAN (ONE-TIME VS MONTHLY) */}
                 {selectionLevel === 3 && selectedBatch && (() => {
                     const streamLogo = selectedBusiness?.programme?.logo || selectedBusiness?.logo;
                     const targetType = selectedClassType === 'paper' ? 2 : 1;
@@ -1571,10 +1632,10 @@ const EnrollmentTab = ({ businesses, setActiveTab }) => {
                     const fullGroups = (selectedBatch.groups || []).filter(g => g.type !== 1 && parseInt(g.classType || 1, 10) === targetType);
 
                     return (
-                    <div className="space-y-5 w-full max-w-6xl mx-auto animate-fade-in">
+                    <div className="space-y-6 w-full max-w-5xl mx-auto animate-fade-in">
                       {/* Bento Context Strip */}
                       <div
-                        className="rounded-[26px] border border-orange-200/70 dark:border-white/10 p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-sm"
+                        className="rounded-[28px] border border-orange-200/70 dark:border-white/10 p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-sm"
                         style={{
                           background: isDarkMode
                             ? 'linear-gradient(135deg, #0D1830 0%, #1F172A 100%)'
@@ -1600,109 +1661,152 @@ const EnrollmentTab = ({ businesses, setActiveTab }) => {
                             </p>
                           </div>
                         </div>
+
+                        <div className="hidden sm:flex items-center gap-2">
+                          <span className="text-[11px] font-extrabold px-3 py-1 rounded-xl bg-orange-500/10 text-[#F26B25] border border-orange-500/20">
+                            Transparent Pricing
+                          </span>
+                        </div>
                       </div>
 
-                      {/* Asymmetric 7 / 5 Bento Grid */}
-                      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
-                        {/* Left Featured Tile (7 cols): One-Time / Full Package */}
-                        <button
-                          type="button"
+                      {/* Large Symmetrical Centered 2-Card Layout */}
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-6 sm:gap-8 items-stretch">
+                        {/* One-Time Full Payment Card */}
+                        <div
                           onClick={() => handlePaymentPlanSelect('full')}
-                          className="lg:col-span-7 group text-left rounded-[28px] bg-white dark:bg-[#0D1830] border border-slate-200 dark:border-white/10 hover:border-[#F26B25] p-6 sm:p-8 shadow-sm hover:shadow-2xl transition-all duration-300 flex flex-col justify-between gap-6 cursor-pointer hover:-translate-y-1"
+                          className="group relative rounded-[32px] bg-white dark:bg-[#0D1830] border-2 border-orange-200/80 dark:border-white/10 hover:border-[#F26B25] p-7 sm:p-9 shadow-sm hover:shadow-2xl transition-all duration-300 flex flex-col justify-between cursor-pointer hover:-translate-y-1.5"
                         >
-                          <div className="flex items-start justify-between gap-3">
-                            <div className="w-16 h-16 rounded-2xl bg-orange-500/15 text-[#F26B25] border border-orange-500/25 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
-                              <Wallet size={32} strokeWidth={1.8} />
+                          <div className="space-y-6">
+                            <div className="flex items-start justify-between gap-3">
+                              <div className="w-16 h-16 rounded-2xl bg-orange-500/15 text-[#F26B25] border border-orange-500/25 flex items-center justify-center shrink-0 group-hover:scale-105 group-hover:bg-[#F26B25] group-hover:text-[#0E1A33] transition-all">
+                                <Wallet size={32} strokeWidth={2} />
+                              </div>
+                              <span className="px-3.5 py-1.5 rounded-full text-xs font-black uppercase tracking-wider bg-orange-500/15 text-[#F26B25] border border-orange-500/25 flex items-center gap-1.5">
+                                <Sparkles size={13} /> Best Value · Full Package
+                              </span>
                             </div>
-                            <span className="px-3 py-1 rounded-full text-[11px] font-black uppercase tracking-wider bg-orange-500/15 text-[#F26B25] border border-orange-500/25">
-                              Best Value • {fullGroups.length} Option{fullGroups.length === 1 ? '' : 's'}
-                            </span>
-                          </div>
 
-                          <div className="space-y-3">
-                            <h3 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white group-hover:text-[#F26B25] transition-colors">
-                              One-Time Full Payment
-                            </h3>
-                            <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed font-medium">
-                              Unlock full programme access upfront with automatic subject combo discounts and split installments.
-                            </p>
+                            <div className="space-y-3">
+                              <h3 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white group-hover:text-[#F26B25] transition-colors">
+                                One-Time Full Payment
+                              </h3>
+                              <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed font-medium">
+                                Unlock full programme access upfront with automatic multi-subject combo bundle discounts and installment splits.
+                              </p>
+                            </div>
+
+                            {/* Features list */}
+                            <div className="space-y-2.5 pt-2 border-t border-slate-100 dark:border-white/10">
+                              <div className="flex items-center gap-2 text-xs font-bold text-slate-700 dark:text-slate-200">
+                                <CheckCircle size={15} className="text-[#F26B25] shrink-0" />
+                                <span>Combo Discounts on 2+ and 3+ Subjects</span>
+                              </div>
+                              <div className="flex items-center gap-2 text-xs font-bold text-slate-700 dark:text-slate-200">
+                                <CheckCircle size={15} className="text-[#F26B25] shrink-0" />
+                                <span>Installment Splits Available on Checkout</span>
+                              </div>
+                              <div className="flex items-center gap-2 text-xs font-bold text-slate-700 dark:text-slate-200">
+                                <CheckCircle size={15} className="text-[#F26B25] shrink-0" />
+                                <span>Uninterrupted Full-Term LMS &amp; Recording Access</span>
+                              </div>
+                            </div>
 
                             {(selectedBatch.bundleRulesList?.length > 0 || selectedBatch.installmentSchedule?.length > 0) && (
-                              <div className="flex flex-wrap gap-2 pt-2">
-                                {selectedBatch.bundleRulesList?.map((r, i) => (
-                                  <span key={i} className="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25">
-                                    {r.courseCount}+ Subjects → {r.packagePrice !== null ? `LKR ${Number(r.packagePrice).toLocaleString()}` : `LKR ${Number(r.pricePerCourse).toLocaleString()}/ea`}
-                                  </span>
-                                ))}
-                                {selectedBatch.installmentSchedule?.length > 0 && (
-                                  <span className="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 border border-indigo-500/25">
-                                    {selectedBatch.installmentSchedule.length} Installment Splits Available
-                                  </span>
-                                )}
+                              <div className="pt-2">
+                                <span className="block text-[10px] font-black uppercase tracking-wider text-slate-400 mb-2">Package Offers</span>
+                                <div className="flex flex-wrap gap-1.5">
+                                  {selectedBatch.bundleRulesList?.map((r, i) => (
+                                    <span key={i} className="text-[11px] font-bold px-3 py-1 rounded-xl bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25">
+                                      {r.courseCount}+ Subjects → {r.packagePrice !== null ? `LKR ${Number(r.packagePrice).toLocaleString()}` : `LKR ${Number(r.pricePerCourse).toLocaleString()}/ea`}
+                                    </span>
+                                  ))}
+                                  {selectedBatch.installmentSchedule?.length > 0 && (
+                                    <span className="text-[11px] font-bold px-3 py-1 rounded-xl bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 border border-indigo-500/25">
+                                      {selectedBatch.installmentSchedule.length} Installment Splits Available
+                                    </span>
+                                  )}
+                                </div>
                               </div>
                             )}
                           </div>
 
-                          <div className="pt-4 border-t border-slate-100 dark:border-white/10 flex items-center justify-between">
+                          <div className="pt-6 mt-6 border-t border-slate-100 dark:border-white/10 flex items-center justify-between gap-3">
                             <span className="text-xs font-bold text-slate-500 dark:text-slate-400">
                               {fullGroups.map(g => g.name).join(' • ') || 'Full Package'}
                             </span>
-                            <span className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#F26B25] text-[#0E1A33] text-xs font-black shadow-sm group-hover:bg-[#ff7d3a] transition-colors">
-                              Select One-Time <ArrowRight size={14} />
-                            </span>
+                            <button
+                              type="button"
+                              onClick={(e) => { e.stopPropagation(); handlePaymentPlanSelect('full'); }}
+                              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#F26B25] text-[#0E1A33] text-xs font-black shadow-md hover:bg-[#ff7d3a] transition-colors cursor-pointer"
+                            >
+                              Select One-Time <ArrowRight size={15} />
+                            </button>
                           </div>
-                        </button>
+                        </div>
 
-                        {/* Right Stacked Column (5 cols): Monthly Payment Tile + Summary */}
-                        <div className="lg:col-span-5 flex flex-col gap-5">
-                          <button
-                            type="button"
-                            onClick={() => handlePaymentPlanSelect('monthly')}
-                            className="flex-1 group text-left rounded-[28px] bg-white dark:bg-[#0D1830] border border-slate-200 dark:border-white/10 hover:border-[#1DBDB3] p-6 shadow-sm hover:shadow-2xl transition-all duration-300 flex flex-col justify-between gap-4 cursor-pointer hover:-translate-y-1"
-                          >
+                        {/* Monthly Payment Card */}
+                        <div
+                          onClick={() => handlePaymentPlanSelect('monthly')}
+                          className="group relative rounded-[32px] bg-white dark:bg-[#0D1830] border-2 border-slate-200/90 dark:border-white/10 hover:border-[#1DBDB3] p-7 sm:p-9 shadow-sm hover:shadow-2xl transition-all duration-300 flex flex-col justify-between cursor-pointer hover:-translate-y-1.5"
+                        >
+                          <div className="space-y-6">
                             <div className="flex items-start justify-between gap-3">
-                              <div className="w-13 h-13 rounded-2xl bg-teal-500/15 text-[#1DBDB3] border border-teal-500/25 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
-                                <CreditCard size={26} strokeWidth={1.8} />
+                              <div className="w-16 h-16 rounded-2xl bg-teal-500/15 text-[#1DBDB3] border border-teal-500/25 flex items-center justify-center shrink-0 group-hover:scale-105 group-hover:bg-[#1DBDB3] group-hover:text-[#0E1A33] transition-all">
+                                <CreditCard size={32} strokeWidth={2} />
                               </div>
-                              <span className="px-3 py-1 rounded-full text-[11px] font-black uppercase tracking-wider bg-teal-500/15 text-teal-700 dark:text-[#45D9CF] border border-teal-500/25">
-                                {monthlyGroups.length} Month{monthlyGroups.length === 1 ? '' : 's'}
+                              <span className="px-3.5 py-1.5 rounded-full text-xs font-black uppercase tracking-wider bg-teal-500/15 text-teal-700 dark:text-[#45D9CF] border border-teal-500/25">
+                                {monthlyGroups.length} Month{monthlyGroups.length === 1 ? '' : 's'} Available
                               </span>
                             </div>
 
-                            <div className="space-y-2.5">
-                              <h3 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white group-hover:text-[#1DBDB3] transition-colors">
+                            <div className="space-y-3">
+                              <h3 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white group-hover:text-[#1DBDB3] transition-colors">
                                 Monthly Payment
                               </h3>
-                              <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed font-medium">
-                                Pay month by month for the active subjects you need.
+                              <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed font-medium">
+                                Pay month by month for the active subjects you need. Flexible pay-as-you-go option with simple monthly renewals.
                               </p>
-                              {monthlyGroups.length > 0 && (
-                                <div className="flex flex-wrap gap-1.5 pt-1">
+                            </div>
+
+                            {/* Features list */}
+                            <div className="space-y-2.5 pt-2 border-t border-slate-100 dark:border-white/10">
+                              <div className="flex items-center gap-2 text-xs font-bold text-slate-700 dark:text-slate-200">
+                                <CheckCircle size={15} className="text-[#1DBDB3] shrink-0" />
+                                <span>Pay Only for Active Months &amp; Subjects</span>
+                              </div>
+                              <div className="flex items-center gap-2 text-xs font-bold text-slate-700 dark:text-slate-200">
+                                <CheckCircle size={15} className="text-[#1DBDB3] shrink-0" />
+                                <span>Change or Add Subjects Any Month</span>
+                              </div>
+                              <div className="flex items-center gap-2 text-xs font-bold text-slate-700 dark:text-slate-200">
+                                <CheckCircle size={15} className="text-[#1DBDB3] shrink-0" />
+                                <span>Instant Bank Slip Upload &amp; Verification</span>
+                              </div>
+                            </div>
+
+                            {monthlyGroups.length > 0 && (
+                              <div className="pt-2">
+                                <span className="block text-[10px] font-black uppercase tracking-wider text-slate-400 mb-2">Available Months</span>
+                                <div className="flex flex-wrap gap-1.5">
                                   {monthlyGroups.slice(0, 4).map((g, i) => (
-                                    <span key={i} className="text-[11px] font-bold px-2.5 py-0.5 rounded-lg bg-slate-100 dark:bg-[#091022] text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-white/10">
+                                    <span key={i} className="text-[11px] font-bold px-3 py-1 rounded-xl bg-slate-100 dark:bg-[#091022] text-slate-700 dark:text-slate-200 border border-slate-200/90 dark:border-white/10">
                                       {g.name}
                                     </span>
                                   ))}
                                 </div>
-                              )}
-                            </div>
+                              </div>
+                            )}
+                          </div>
 
-                            <div className="pt-3 border-t border-slate-100 dark:border-white/10 flex items-center justify-between">
-                              <span className="text-xs font-bold text-slate-500 dark:text-slate-400">Pay As You Go</span>
-                              <span className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#1DBDB3] text-[#0E1A33] text-xs font-black shadow-sm">
-                                Select Monthly <ArrowRight size={14} />
-                              </span>
-                            </div>
-                          </button>
-
-                          <div className="rounded-[22px] bg-slate-50 dark:bg-[#091022] border border-slate-200 dark:border-white/10 p-4 flex items-center justify-between gap-3">
-                            <div>
-                              <span className="block text-[10px] font-black uppercase tracking-widest text-slate-400">Easy Enrollment</span>
-                              <span className="text-xs font-bold text-slate-800 dark:text-slate-200">
-                                Bank Slip Upload &amp; Instant Verification
-                              </span>
-                            </div>
-                            <CheckCircle size={18} className="text-emerald-500 shrink-0" />
+                          <div className="pt-6 mt-6 border-t border-slate-100 dark:border-white/10 flex items-center justify-between gap-3">
+                            <span className="text-xs font-bold text-slate-500 dark:text-slate-400">Pay As You Go</span>
+                            <button
+                              type="button"
+                              onClick={(e) => { e.stopPropagation(); handlePaymentPlanSelect('monthly'); }}
+                              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#1DBDB3] text-[#0E1A33] text-xs font-black shadow-md hover:bg-[#17a39a] transition-colors cursor-pointer"
+                            >
+                              Select Monthly <ArrowRight size={15} />
+                            </button>
                           </div>
                         </div>
                       </div>
@@ -1802,7 +1906,7 @@ const EnrollmentTab = ({ businesses, setActiveTab }) => {
                         )}
                       </div>
 
-                      <div className="grid grid-cols-1 lg:grid-cols-[1fr_345px] gap-6 items-start">
+                      <div className="grid grid-cols-1 lg:grid-cols-[1fr_380px] gap-6 items-start">
                         <div className="space-y-4 min-w-0">
                           {showStreamFilter && (
                             <div className="flex items-center gap-2 flex-wrap bg-slate-50 dark:bg-[#0D1830] p-3 rounded-2xl border border-slate-200 dark:border-white/10">
@@ -1876,7 +1980,7 @@ const EnrollmentTab = ({ businesses, setActiveTab }) => {
                               <p className="text-sm font-bold text-slate-500 dark:text-slate-400">No subjects published under {selectedGroup.name} yet.</p>
                             </div>
                           ) : (
-                            <div className="space-y-3 pb-24 lg:pb-2">
+                            <div className="space-y-3 pb-28 lg:pb-2">
                               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                 {filteredCourses.map(course => {
                                   const isAlreadyPaid = paymentPlan === 'monthly'
@@ -1974,7 +2078,7 @@ const EnrollmentTab = ({ businesses, setActiveTab }) => {
 
                         {/* Right Sticky Checkout Dock — Bento Enrollment Pass */}
                         <div className="fixed bottom-0 left-0 right-0 z-40 lg:sticky lg:top-4 shrink-0">
-                          <div className="bg-white dark:bg-[#0D1830] border-t lg:border border-slate-200 dark:border-white/15 lg:rounded-[24px] p-4 lg:p-5 shadow-xl">
+                          <div className="bg-white dark:bg-[#0D1830] border-t lg:border border-slate-200/90 dark:border-white/15 lg:rounded-[28px] p-4 lg:p-5 shadow-2xl">
                             <div className="hidden lg:block space-y-4">
                               <div className="flex items-center gap-3 pb-3.5 border-b border-slate-200 dark:border-white/10">
                                 <div className="w-10 h-10 rounded-xl bg-slate-100 dark:bg-[#091022] border border-slate-200 dark:border-white/10 flex items-center justify-center shrink-0 overflow-hidden">
@@ -1997,12 +2101,13 @@ const EnrollmentTab = ({ businesses, setActiveTab }) => {
                                 </div>
                               </div>
 
+                              {/* Selected subjects list */}
                               {selectedCourseObjs.length === 0 ? (
                                 <div className="py-5 px-3 rounded-2xl bg-slate-50 dark:bg-[#091022] border border-dashed border-slate-300 dark:border-white/15 text-center">
                                   <p className="text-xs font-bold text-slate-500 dark:text-slate-400">Select subjects on the left to calculate fees</p>
                                 </div>
                               ) : (
-                                <div className="space-y-2 max-h-48 overflow-y-auto pr-1 custom-scrollbar">
+                                <div className="space-y-2 max-h-40 overflow-y-auto pr-1 custom-scrollbar">
                                   {selectedCourseObjs.map(c => (
                                     <div key={c.id} className="flex items-center justify-between gap-2 text-xs bg-slate-50 dark:bg-[#091022] px-3 py-2 rounded-xl border border-slate-200 dark:border-white/10">
                                       <span className="font-bold text-slate-800 dark:text-white truncate">{c.name}</span>
@@ -2011,7 +2116,7 @@ const EnrollmentTab = ({ businesses, setActiveTab }) => {
                                         <button
                                           type="button"
                                           onClick={() => setSelectedSubjects(prev => prev.filter(id => id !== c.id))}
-                                          className="text-slate-400 hover:text-rose-500"
+                                          className="text-slate-400 hover:text-rose-500 transition-colors cursor-pointer"
                                           aria-label={`Remove ${c.name}`}
                                         >
                                           <X size={13} />
@@ -2021,17 +2126,127 @@ const EnrollmentTab = ({ businesses, setActiveTab }) => {
                                   ))}
                                 </div>
                               )}
+
+                              {/* INLINE PAYMENT OPTION SELECTOR (FULL VS INSTALLMENT) */}
+                              {paymentPlan === 'full' && checkInstallmentEligibility() && (
+                                <div className="rounded-2xl bg-slate-50 dark:bg-[#091022] border border-slate-200 dark:border-white/10 p-3 space-y-2">
+                                  <div className="flex items-center justify-between">
+                                    <span className="text-[10px] font-black uppercase tracking-widest text-slate-500 dark:text-slate-400">
+                                      Payment Option
+                                    </span>
+                                    <span className="text-[9px] font-black uppercase px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30">
+                                      Installment Splits Active
+                                    </span>
+                                  </div>
+
+                                  <div className="grid grid-cols-2 gap-2">
+                                    <button
+                                      type="button"
+                                      onClick={() => setFinalPaymentType('pay_full')}
+                                      className={`p-2.5 rounded-xl text-left border transition-all cursor-pointer ${
+                                        finalPaymentType === 'pay_full' || !finalPaymentType
+                                          ? 'bg-orange-500/10 border-[#F26B25] text-slate-900 dark:text-white shadow-sm ring-1 ring-[#F26B25]/40'
+                                          : 'bg-white dark:bg-[#0D1830] border-slate-200 dark:border-white/10 text-slate-600 dark:text-slate-400 hover:border-slate-300'
+                                      }`}
+                                    >
+                                      <span className="block text-[9px] font-black uppercase text-slate-400">Option 1</span>
+                                      <span className="block text-xs font-black text-slate-900 dark:text-white truncate">Pay Full</span>
+                                      <span className="block text-xs font-black text-[#F26B25] mt-0.5">
+                                        LKR {Math.max(0, calculateTotal() - walletBalance).toLocaleString()}
+                                      </span>
+                                    </button>
+
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        const plan = checkInstallmentEligibility();
+                                        setAvailableInstallmentPlan(plan);
+                                        setFinalPaymentType('installment');
+                                      }}
+                                      className={`p-2.5 rounded-xl text-left border transition-all cursor-pointer ${
+                                        finalPaymentType === 'installment'
+                                          ? 'bg-teal-500/10 border-[#1DBDB3] text-slate-900 dark:text-white shadow-sm ring-1 ring-[#1DBDB3]/40'
+                                          : 'bg-white dark:bg-[#0D1830] border-slate-200 dark:border-white/10 text-slate-600 dark:text-slate-400 hover:border-slate-300'
+                                      }`}
+                                    >
+                                      <div className="flex items-center justify-between">
+                                        <span className="block text-[9px] font-black uppercase text-slate-400">Option 2</span>
+                                        <span className="text-[8px] font-black px-1.5 py-0.2 rounded bg-teal-500/20 text-[#1DBDB3]">
+                                          {checkInstallmentEligibility()?.stepsCount || 3}x
+                                        </span>
+                                      </div>
+                                      <span className="block text-xs font-black text-slate-900 dark:text-white truncate">Installment</span>
+                                      <span className="block text-xs font-black text-[#1DBDB3] mt-0.5">
+                                        LKR {Math.max(0, Number(JSON.parse(checkInstallmentEligibility().details)[0]?.amount || 0) - walletBalance).toLocaleString()} <span className="text-[9px] font-bold text-slate-400">Today</span>
+                                      </span>
+                                    </button>
+                                  </div>
+
+                                  {finalPaymentType === 'installment' && checkInstallmentEligibility() && (
+                                    <div className="pt-2 border-t border-slate-200/80 dark:border-white/10 space-y-1.5 text-[11px]">
+                                      {JSON.parse(checkInstallmentEligibility().details).map((st, i) => (
+                                        <div key={i} className="flex justify-between items-center text-slate-600 dark:text-slate-300">
+                                          <span className="flex items-center gap-1.5">
+                                            <span className={`w-1.5 h-1.5 rounded-full ${i === 0 ? 'bg-[#1DBDB3]' : 'bg-slate-400'}`}></span>
+                                            {st.label || `Part ${st.step}`}:
+                                          </span>
+                                          <span className={`font-extrabold ${i === 0 ? 'text-[#1DBDB3]' : 'text-slate-700 dark:text-slate-200'}`}>
+                                            LKR {Number(st.amount).toLocaleString()} {i === 0 ? '(Upfront)' : ''}
+                                          </span>
+                                        </div>
+                                      ))}
+                                    </div>
+                                  )}
+                                </div>
+                              )}
                             </div>
+
+                            {/* Mobile payment option switch if installment is eligible */}
+                            {paymentPlan === 'full' && checkInstallmentEligibility() && selectedSubjects.length > 0 && (
+                              <div className="lg:hidden flex items-center justify-between gap-2 mb-2 pb-2 border-b border-slate-200 dark:border-white/10">
+                                <span className="text-[10px] font-black uppercase text-slate-500 dark:text-slate-400">Payment:</span>
+                                <div className="flex gap-1.5">
+                                  <button
+                                    type="button"
+                                    onClick={() => setFinalPaymentType('pay_full')}
+                                    className={`px-2.5 py-1 rounded-lg text-[11px] font-extrabold border transition-all ${
+                                      finalPaymentType === 'pay_full' || !finalPaymentType
+                                        ? 'bg-[#F26B25] text-[#0E1A33] border-[#F26B25]'
+                                        : 'bg-slate-100 dark:bg-[#091022] text-slate-600 dark:text-slate-300 border-slate-200 dark:border-white/10'
+                                    }`}
+                                  >
+                                    Pay Full
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      const plan = checkInstallmentEligibility();
+                                      setAvailableInstallmentPlan(plan);
+                                      setFinalPaymentType('installment');
+                                    }}
+                                    className={`px-2.5 py-1 rounded-lg text-[11px] font-extrabold border transition-all ${
+                                      finalPaymentType === 'installment'
+                                        ? 'bg-[#1DBDB3] text-[#0E1A33] border-[#1DBDB3]'
+                                        : 'bg-slate-100 dark:bg-[#091022] text-slate-600 dark:text-slate-300 border-slate-200 dark:border-white/10'
+                                    }`}
+                                  >
+                                    Installment
+                                  </button>
+                                </div>
+                              </div>
+                            )}
 
                             <div className="flex flex-row lg:flex-col items-center lg:items-stretch justify-between gap-4 lg:mt-4 lg:pt-4 lg:border-t border-slate-200 dark:border-white/10">
                               <div>
                                 <span className="block text-[10px] text-slate-500 dark:text-slate-400 uppercase font-extrabold tracking-widest">
-                                  Total Payable ({selectedSubjects.length} Selected)
+                                  {finalPaymentType === 'installment' && checkInstallmentEligibility()
+                                    ? 'Payable Today (1st Installment)'
+                                    : `Total Payable (${selectedSubjects.length} Selected)`}
                                 </span>
                                 <span className="block text-xl lg:text-2xl font-black text-slate-900 dark:text-white mt-0.5">
                                   LKR {getFinalPayable().toFixed(2)}
                                 </span>
-                                {activeDiscount && selectedSubjects.length > 0 && (
+                                {activeDiscount && selectedSubjects.length > 0 && finalPaymentType !== 'installment' && (
                                   <p className="text-[11px] font-extrabold text-emerald-600 dark:text-emerald-400 flex items-center gap-1 mt-0.5">
                                     <Tag size={11} /> Bundle Saved LKR {(getOriginalTotal() - calculateTotal()).toFixed(2)}
                                   </p>
@@ -2045,7 +2260,7 @@ const EnrollmentTab = ({ businesses, setActiveTab }) => {
                                 type="button"
                                 onClick={handleProceedToPay}
                                 disabled={selectedSubjects.length === 0}
-                                className="bg-[#F26B25] hover:bg-[#ff7d3a] disabled:opacity-45 disabled:cursor-not-allowed text-[#0E1A33] font-black py-3 lg:py-3.5 px-6 rounded-xl flex justify-center items-center gap-1.5 transition-colors text-xs uppercase tracking-widest shadow-md whitespace-nowrap"
+                                className="bg-[#F26B25] hover:bg-[#ff7d3a] disabled:opacity-45 disabled:cursor-not-allowed text-[#0E1A33] font-black py-3 lg:py-3.5 px-6 rounded-xl flex justify-center items-center gap-1.5 transition-colors text-xs uppercase tracking-widest shadow-md whitespace-nowrap cursor-pointer"
                               >
                                 <span>Proceed to Checkout</span>
                                 <ChevronRight size={16} />
@@ -2060,157 +2275,176 @@ const EnrollmentTab = ({ businesses, setActiveTab }) => {
             </div>
         </div>
 
+        {/* PAYMENT OPTIONS MODAL (FROSTED GLASS BLUR BACKDROP) */}
         {showInstallmentPrompt && createPortal(
-            <div className="fixed inset-0 z-[99999] overflow-y-auto bg-slate-950/60 backdrop-blur-sm">
-                <div className="flex min-h-full items-center justify-center p-4 md:p-8">
-                    <div className="bg-white dark:bg-[#0D1830] border border-slate-200 dark:border-white/15 rounded-[2rem] p-6 max-w-sm w-full relative shadow-2xl text-slate-900 dark:text-white">
+            <div className="dark-preserve fixed inset-0 z-[99999] overflow-y-auto bg-black/75 backdrop-blur-xl animate-fade-in flex items-center justify-center p-4 md:p-8" style={{ backgroundColor: 'rgba(0, 0, 0, 0.75)' }}>
+                <div className="bg-white dark:bg-[#0D1830] border border-slate-200/90 dark:border-white/15 rounded-[32px] p-6 sm:p-8 max-w-xl w-full relative shadow-2xl text-slate-900 dark:text-white">
+                    <button
+                      onClick={() => setShowInstallmentPrompt(false)}
+                      className="absolute top-5 right-5 text-slate-500 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white bg-slate-100 hover:bg-slate-200 dark:bg-white/10 dark:hover:bg-white/20 p-2.5 rounded-xl transition-colors cursor-pointer"
+                      aria-label="Close payment options"
+                    >
+                      <X size={18}/>
+                    </button>
+
+                    <div className="flex items-center gap-3.5 mb-2">
+                      <div className="w-11 h-11 rounded-2xl bg-orange-500/15 text-[#F26B25] border border-orange-500/25 flex items-center justify-center font-black shrink-0">
+                        <CreditCard size={22} />
+                      </div>
+                      <div>
+                        <h2 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight">Payment Options</h2>
+                        <p className="text-slate-500 dark:text-slate-300 text-xs font-medium">Choose between paying upfront in full or splitting across scheduled installments.</p>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-col gap-4 mt-6">
+                        <button onClick={() => { setFinalPaymentType('pay_full'); setShowInstallmentPrompt(false); setShowPaymentModal(true); }} 
+                                className="w-full bg-slate-50 dark:bg-[#091022] hover:bg-orange-50/70 dark:hover:bg-[#F26B25]/10 border-2 border-slate-200 dark:border-white/15 hover:border-[#F26B25] text-left p-5 rounded-2xl transition-all group cursor-pointer shadow-sm">
+                            <div className="flex items-center justify-between mb-1.5">
+                              <span className="block text-[10px] text-slate-500 dark:text-slate-400 uppercase tracking-widest font-black group-hover:text-[#F26B25]">Option 1</span>
+                              <span className="text-[10px] font-black uppercase px-2.5 py-0.5 rounded-md bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25">Single Payment</span>
+                            </div>
+                            <span className="block text-base text-slate-900 dark:text-white font-extrabold mb-1">Pay Full Amount Now</span>
+                            <div className="flex items-baseline gap-2">
+                              <span className="text-2xl text-[#F26B25] font-black">LKR {Math.max(0, calculateTotal() - walletBalance).toFixed(2)}</span>
+                              <span className="text-xs text-slate-400 font-bold">Total upfront</span>
+                            </div>
+                        </button>
+
+                        <button onClick={() => { setFinalPaymentType('installment'); setShowInstallmentPrompt(false); setShowPaymentModal(true); }} 
+                                className="w-full bg-slate-50 dark:bg-[#091022] hover:bg-teal-50/70 dark:hover:bg-[#1DBDB3]/10 border-2 border-slate-200 dark:border-white/15 hover:border-[#1DBDB3] text-left p-5 rounded-2xl transition-all group cursor-pointer shadow-sm">
+                            <div className="flex justify-between items-center mb-1.5">
+                                <span className="block text-[10px] text-slate-500 dark:text-slate-400 uppercase tracking-widest font-black">Option 2</span>
+                                <span className="bg-amber-500/15 text-amber-700 dark:text-amber-300 text-[10px] px-2.5 py-0.5 rounded-md font-black uppercase tracking-widest border border-amber-500/30">Available</span>
+                            </div>
+                            <span className="block text-base text-slate-900 dark:text-white font-extrabold mb-3">Pay via Scheduled Installments</span>
+
+                            <div className="bg-white dark:bg-[#0D1830] rounded-xl p-3.5 mb-3.5 space-y-2 border border-slate-200 dark:border-white/10">
+                                {availableInstallmentPlan && JSON.parse(availableInstallmentPlan.details).map((step, idx) => (
+                                    <div key={idx} className="flex justify-between items-center text-xs font-semibold text-slate-600 dark:text-slate-300">
+                                        <span className="flex items-center gap-1.5">
+                                          <span className={`w-2 h-2 rounded-full ${idx === 0 ? 'bg-[#1DBDB3]' : 'bg-slate-400'}`}></span>
+                                          {step.label || `Part ${step.step}`}:
+                                        </span>
+                                        <span className="text-slate-900 dark:text-white font-extrabold bg-slate-100 dark:bg-[#091022] px-2.5 py-0.5 rounded border border-slate-200 dark:border-white/10">
+                                          LKR {Number(step.amount).toFixed(2)}
+                                        </span>
+                                    </div>
+                                ))}
+                            </div>
+                            <div className="bg-[#F26B25] hover:bg-[#ff7d3a] text-[#0E1A33] font-black py-3 rounded-xl text-xs text-center shadow-md transition-colors uppercase tracking-wider">
+                                Select &amp; Pay LKR {Math.max(0, (availableInstallmentPlan ? Number(JSON.parse(availableInstallmentPlan.details)[0]?.amount) : 0) - walletBalance).toFixed(2)} Today
+                            </div>
+                        </button>
+                    </div>
+                </div>
+            </div>,
+            document.body
+        )}
+
+        {/* SUBMIT PAYMENT MODAL (FROSTED GLASS BLUR BACKDROP) */}
+        {showPaymentModal && createPortal(
+            <div className="dark-preserve fixed inset-0 z-[99999] overflow-y-auto bg-black/75 backdrop-blur-xl animate-fade-in flex items-center justify-center p-4 md:p-8 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]" style={{ backgroundColor: 'rgba(0, 0, 0, 0.75)' }}>
+                <div className="bg-white dark:bg-[#0D1830] border border-slate-200/90 dark:border-white/15 rounded-[32px] p-6 sm:p-8 w-full max-w-xl relative shadow-2xl text-slate-900 dark:text-white my-auto">
+                    <div className="flex justify-between items-center mb-5">
+                        <div>
+                            <h2 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white mb-0.5 select-none">Submit Payment</h2>
+                            <p className="text-slate-500 dark:text-slate-300 font-medium text-xs">Upload your bank deposit slip or e-receipt to complete enrollment.</p>
+                        </div>
                         <button
-                          onClick={() => setShowInstallmentPrompt(false)}
-                          className="absolute top-4 right-4 text-slate-500 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white bg-slate-100 hover:bg-slate-200 dark:bg-white/10 dark:hover:bg-white/20 p-2 rounded-xl transition-colors"
-                          aria-label="Close payment options"
+                          onClick={() => setShowPaymentModal(false)}
+                          className="text-slate-500 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white bg-slate-100 hover:bg-slate-200 dark:bg-white/10 dark:hover:bg-white/20 p-2.5 rounded-xl transition-colors cursor-pointer"
+                          aria-label="Close payment modal"
                         >
                           <X size={18}/>
                         </button>
-                        <h2 className="text-xl font-black text-slate-900 dark:text-white mb-1">Payment Options</h2>
-                        <p className="text-slate-500 dark:text-slate-300 text-xs mb-5 font-medium">Pay the full amount now or choose installments.</p>
-                    
-                        <div className="flex flex-col gap-3.5">
-                            <button onClick={() => { setFinalPaymentType('pay_full'); setShowInstallmentPrompt(false); setShowPaymentModal(true); }} 
-                                    className="w-full bg-slate-50 dark:bg-[#091022] hover:bg-orange-50 dark:hover:bg-[#F26B25]/10 border border-slate-200 dark:border-white/15 hover:border-[#F26B25] text-left p-4 rounded-2xl transition-all group">
-                                <span className="block text-[10px] text-slate-500 dark:text-slate-400 mb-1 uppercase tracking-widest font-extrabold group-hover:text-[#F26B25]">Option 1</span>
-                                <span className="block text-sm text-slate-900 dark:text-white font-extrabold mb-1">Pay Full Amount</span>
-                                <span className="block text-xl text-[#F26B25] font-black">LKR {Math.max(0, calculateTotal() - walletBalance).toFixed(2)}</span>
-                            </button>
+                    </div>
+                
+                    <div className="bg-orange-50/80 dark:bg-[#091022] border border-orange-200 dark:border-white/15 rounded-2xl p-4 text-center mb-5">
+                        <span className="block text-[10px] text-slate-500 dark:text-slate-400 uppercase font-extrabold tracking-widest mb-1">
+                          {finalPaymentType === 'installment' ? '1st Installment Due Now' : 'Amount to Pay Now'}
+                        </span>
+                        <span className="block text-3xl sm:text-4xl text-[#F26B25] font-black">LKR {getFinalPayable().toFixed(2)}</span>
+                    </div>
 
-                            <button onClick={() => { setFinalPaymentType('installment'); setShowInstallmentPrompt(false); setShowPaymentModal(true); }} 
-                                    className="w-full bg-slate-50 dark:bg-[#091022] hover:bg-teal-50/50 dark:hover:bg-[#1DBDB3]/10 border border-slate-200 dark:border-white/15 hover:border-[#1DBDB3] text-left p-4 rounded-2xl transition-all group">
-                                <div className="flex justify-between items-start mb-1">
-                                    <span className="block text-[10px] text-slate-500 dark:text-slate-400 uppercase tracking-widest font-extrabold">Option 2</span>
-                                    <span className="bg-amber-500/15 text-amber-700 dark:text-amber-300 text-[9px] px-2 py-0.5 rounded font-extrabold uppercase tracking-widest border border-amber-500/30">Available</span>
+                    <div className="mb-4">
+                        <div className="w-full min-h-[160px] flex flex-col justify-center items-center border-2 border-dashed border-slate-300 dark:border-white/20 bg-slate-50 dark:bg-[#091022] rounded-2xl p-6 text-center hover:border-[#F26B25] hover:bg-orange-50/40 dark:hover:bg-[#F26B25]/5 transition-colors cursor-pointer mb-4 relative overflow-hidden" onClick={openSlipInstructions}>
+                            <div className="absolute top-3 right-3 bg-blue-500 text-white p-1 rounded-full shadow-sm"><Info size={14}/></div>
+                            <input type="file" id="slip-upload" className="hidden" multiple accept="image/*,application/pdf" onChange={handleFileChange} />
+                            <input type="file" id="slip-upload-camera" className="hidden" accept="image/*" capture="environment" onChange={handleFileChange} />
+                            <div className="flex flex-col items-center w-full">
+                                <div className="flex gap-3 mb-2 text-[#F26B25]">
+                                    <UploadCloud size={28} />
+                                    <Camera size={28} />
                                 </div>
-                                <span className="block text-sm text-slate-900 dark:text-white font-extrabold mb-3">Pay via Installments</span>
+                                <span className="text-slate-900 dark:text-white font-extrabold text-sm mb-1">
+                                    {slipFiles.length > 0 ? `${slipFiles.length} File(s) Selected` : 'Click to Upload Bank Slip'}
+                                </span>
+                                <span className="text-[11px] text-slate-500 dark:text-slate-400 font-medium mb-3">
+                                    Select from Gallery, Files, or snap a live photo (Max 4 slips. PNG, JPG, PDF)
+                                </span>
 
-                                <div className="bg-white dark:bg-[#0D1830] rounded-xl p-3 mb-3 space-y-2 border border-slate-200 dark:border-white/10">
-                                    {availableInstallmentPlan && JSON.parse(availableInstallmentPlan.details).map((step, idx) => (
-                                        <div key={idx} className="flex justify-between items-center text-xs font-semibold text-slate-600 dark:text-slate-300">
-                                            <span>{step.label || `Part ${step.step}`}:</span>
-                                            <span className="text-slate-900 dark:text-white font-extrabold bg-slate-100 dark:bg-[#091022] px-2.5 py-0.5 rounded border border-slate-200 dark:border-white/10">LKR {Number(step.amount).toFixed(2)}</span>
+                                <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
+                                    <button 
+                                        type="button" 
+                                        onClick={() => document.getElementById('slip-upload')?.click()}
+                                        className="px-3.5 py-1.5 bg-white dark:bg-[#0D1830] hover:bg-slate-100 dark:hover:bg-white/10 text-slate-800 dark:text-white text-xs font-bold rounded-xl flex items-center gap-1.5 border border-slate-200 dark:border-white/15 shadow-sm transition-all active:scale-95 cursor-pointer"
+                                    >
+                                        <UploadCloud size={14} className="text-blue-500 dark:text-blue-400" />
+                                        <span>Gallery / Files</span>
+                                    </button>
+                                    <button 
+                                        type="button" 
+                                        onClick={() => document.getElementById('slip-upload-camera')?.click()}
+                                        className="px-3.5 py-1.5 bg-white dark:bg-[#0D1830] hover:bg-slate-100 dark:hover:bg-white/10 text-slate-800 dark:text-white text-xs font-bold rounded-xl flex items-center gap-1.5 border border-slate-200 dark:border-white/15 shadow-sm transition-all active:scale-95 cursor-pointer"
+                                    >
+                                        <Camera size={14} className="text-emerald-600 dark:text-emerald-400" />
+                                        <span>Camera</span>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        {slipFiles.length > 0 && (
+                            <div className="mb-4 bg-slate-50 dark:bg-[#091022] p-3 rounded-xl border border-slate-200 dark:border-white/15 space-y-1.5">
+                                {slipFiles.map((file, i) => (
+                                    <div key={i} className="flex justify-between items-center text-xs">
+                                        <div className="flex items-center gap-2 truncate pr-3">
+                                            <Paperclip size={12} className="text-slate-500 dark:text-slate-400 shrink-0"/>
+                                            <span className="text-slate-800 dark:text-white font-medium truncate">{file.name}</span>
                                         </div>
-                                    ))}
-                                </div>
-                                <div className="bg-[#F26B25] hover:bg-[#ff7d3a] text-[#0E1A33] font-black py-3 rounded-xl text-xs text-center shadow-md transition-colors">
-                                    Select &amp; Pay LKR {Math.max(0, (availableInstallmentPlan ? Number(JSON.parse(availableInstallmentPlan.details)[0]?.amount) : 0) - walletBalance).toFixed(2)} Today
-                                </div>
-                            </button>
+                                        <div className="flex items-center gap-3 shrink-0">
+                                            <span className="text-slate-500 dark:text-slate-400 font-medium">{(file.size / 1024 / 1024).toFixed(1)}MB</span>
+                                            <button onClick={() => removeFile(i)} className="text-rose-500 hover:text-rose-600 cursor-pointer"><X size={14}/></button>
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+                        )}
+
+                        <div>
+                            <label className="text-[10px] font-extrabold text-slate-500 dark:text-slate-400 uppercase tracking-widest mb-1.5 block">Remark (Optional)</label>
+                            <textarea value={remark} onChange={(e) => setRemark(e.target.value)} placeholder="Type any message..." rows="2" className="w-full bg-slate-50 dark:bg-[#091022] border border-slate-200 dark:border-white/15 rounded-xl p-3 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 outline-none focus:border-[#F26B25] transition-colors resize-none"></textarea>
                         </div>
                     </div>
+
+                    <button onClick={handleFinalSubmit} disabled={isSubmitting} 
+                        className="w-full mt-2 bg-[#F26B25] hover:bg-[#ff7d3a] text-[#0E1A33] font-black py-3.5 rounded-xl transition-colors disabled:opacity-50 text-xs uppercase tracking-widest shadow-md cursor-pointer">
+                        {isSubmitting ? 'Processing...' : 'Confirm Payment'}
+                    </button>
                 </div>
             </div>,
             document.body
         )}
 
-        {showPaymentModal && createPortal(
-            <div className="fixed inset-0 z-[99999] overflow-y-auto bg-slate-950/60 backdrop-blur-sm [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
-                <div className="flex min-h-full items-center justify-center p-4 md:p-8">
-                    <div className="bg-white dark:bg-[#0D1830] border border-slate-200 dark:border-white/15 rounded-[2rem] p-6 md:p-8 w-full max-w-lg relative shadow-2xl text-slate-900 dark:text-white">
-                        <div className="flex justify-between items-center mb-5">
-                            <div>
-                                <h2 className="text-xl font-black text-slate-900 dark:text-white mb-0.5 select-none">Submit Payment</h2>
-                                <p className="text-slate-500 dark:text-slate-300 font-medium text-xs">Upload your bank deposit slip or e-receipt to complete enrollment.</p>
-                            </div>
-                            <button
-                              onClick={() => setShowPaymentModal(false)}
-                              className="text-slate-500 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white bg-slate-100 hover:bg-slate-200 dark:bg-white/10 dark:hover:bg-white/20 p-2 rounded-xl transition-colors"
-                              aria-label="Close payment modal"
-                            >
-                              <X size={18}/>
-                            </button>
-                        </div>
-                    
-                        <div className="bg-orange-50/70 dark:bg-[#091022] border border-orange-200 dark:border-white/15 rounded-2xl p-4 text-center mb-5">
-                            <span className="block text-[10px] text-slate-500 dark:text-slate-400 uppercase font-extrabold tracking-widest mb-1">Amount to Pay Now</span>
-                            <span className="block text-3xl text-[#F26B25] font-black">LKR {getFinalPayable().toFixed(2)}</span>
-                        </div>
-
-                        <div className="mb-4">
-                            <div className="w-full min-h-[160px] flex flex-col justify-center items-center border-2 border-dashed border-slate-300 dark:border-white/20 bg-slate-50 dark:bg-[#091022] rounded-2xl p-6 text-center hover:border-[#F26B25] hover:bg-orange-50/40 dark:hover:bg-[#F26B25]/5 transition-colors cursor-pointer mb-4 relative overflow-hidden" onClick={openSlipInstructions}>
-                                <div className="absolute top-3 right-3 bg-blue-500 text-white p-1 rounded-full shadow-sm"><Info size={14}/></div>
-                                <input type="file" id="slip-upload" className="hidden" multiple accept="image/*,application/pdf" onChange={handleFileChange} />
-                                <input type="file" id="slip-upload-camera" className="hidden" accept="image/*" capture="environment" onChange={handleFileChange} />
-                                <div className="flex flex-col items-center w-full">
-                                    <div className="flex gap-3 mb-2 text-[#F26B25]">
-                                        <UploadCloud size={28} />
-                                        <Camera size={28} />
-                                    </div>
-                                    <span className="text-slate-900 dark:text-white font-extrabold text-sm mb-1">
-                                        {slipFiles.length > 0 ? `${slipFiles.length} File(s) Selected` : 'Click to Upload Bank Slip'}
-                                    </span>
-                                    <span className="text-[11px] text-slate-500 dark:text-slate-400 font-medium mb-3">
-                                        Select from Gallery, Files, or snap a live photo (Max 4 slips. PNG, JPG, PDF)
-                                    </span>
-
-                                    <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
-                                        <button 
-                                            type="button" 
-                                            onClick={() => document.getElementById('slip-upload')?.click()}
-                                            className="px-3.5 py-1.5 bg-white dark:bg-[#0D1830] hover:bg-slate-100 dark:hover:bg-white/10 text-slate-800 dark:text-white text-xs font-bold rounded-xl flex items-center gap-1.5 border border-slate-200 dark:border-white/15 shadow-sm transition-all active:scale-95"
-                                        >
-                                            <UploadCloud size={14} className="text-blue-500 dark:text-blue-400" />
-                                            <span>Gallery / Files</span>
-                                        </button>
-                                        <button 
-                                            type="button" 
-                                            onClick={() => document.getElementById('slip-upload-camera')?.click()}
-                                            className="px-3.5 py-1.5 bg-white dark:bg-[#0D1830] hover:bg-slate-100 dark:hover:bg-white/10 text-slate-800 dark:text-white text-xs font-bold rounded-xl flex items-center gap-1.5 border border-slate-200 dark:border-white/15 shadow-sm transition-all active:scale-95"
-                                        >
-                                            <Camera size={14} className="text-emerald-600 dark:text-emerald-400" />
-                                            <span>Camera</span>
-                                        </button>
-                                    </div>
-                                </div>
-                            </div>
-                            
-                            {slipFiles.length > 0 && (
-                                <div className="mb-4 bg-slate-50 dark:bg-[#091022] p-3 rounded-xl border border-slate-200 dark:border-white/15 space-y-1.5">
-                                    {slipFiles.map((file, i) => (
-                                        <div key={i} className="flex justify-between items-center text-xs">
-                                            <div className="flex items-center gap-2 truncate pr-3">
-                                                <Paperclip size={12} className="text-slate-500 dark:text-slate-400 shrink-0"/>
-                                                <span className="text-slate-800 dark:text-white font-medium truncate">{file.name}</span>
-                                            </div>
-                                            <div className="flex items-center gap-3 shrink-0">
-                                                <span className="text-slate-500 dark:text-slate-400 font-medium">{(file.size / 1024 / 1024).toFixed(1)}MB</span>
-                                                <button onClick={() => removeFile(i)} className="text-rose-500 hover:text-rose-600"><X size={14}/></button>
-                                            </div>
-                                        </div>
-                                    ))}
-                                </div>
-                            )}
-
-                            <div>
-                                <label className="text-[10px] font-extrabold text-slate-500 dark:text-slate-400 uppercase tracking-widest mb-1.5 block">Remark (Optional)</label>
-                                <textarea value={remark} onChange={(e) => setRemark(e.target.value)} placeholder="Type any message..." rows="2" className="w-full bg-slate-50 dark:bg-[#091022] border border-slate-200 dark:border-white/15 rounded-xl p-3 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 outline-none focus:border-[#F26B25] transition-colors resize-none"></textarea>
-                            </div>
-                        </div>
-
-                        <button onClick={handleFinalSubmit} disabled={isSubmitting} 
-                            className="w-full mt-2 bg-[#F26B25] hover:bg-[#ff7d3a] text-[#0E1A33] font-black py-3.5 rounded-xl transition-colors disabled:opacity-50 text-xs uppercase tracking-widest shadow-md">
-                            {isSubmitting ? 'Processing...' : 'Confirm Payment'}
-                        </button>
-                    </div>
-                </div>
-            </div>,
-            document.body
-        )}
-
-        {/* 🔥 SLIP INSTRUCTIONS POPUP 🔥 */}
+        {/* 🔥 SLIP INSTRUCTIONS POPUP (FROSTED GLASS BLUR BACKDROP) 🔥 */}
         {showSlipInstructions && createPortal(
-            <div className="fixed inset-0 z-[99999] flex p-4 md:p-8 overflow-y-auto bg-slate-950/60 backdrop-blur-sm animate-in fade-in duration-200 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
-                <div className="m-auto bg-white dark:bg-[#0D1830] border border-slate-200 dark:border-white/15 p-5 md:p-8 rounded-[2rem] max-w-2xl w-full shadow-2xl relative text-slate-900 dark:text-white">
+            <div className="dark-preserve fixed inset-0 z-[99999] flex items-center justify-center p-4 md:p-8 overflow-y-auto bg-black/75 backdrop-blur-xl animate-fade-in [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]" style={{ backgroundColor: 'rgba(0, 0, 0, 0.75)' }}>
+                <div className="bg-white dark:bg-[#0D1830] border border-slate-200/90 dark:border-white/15 p-6 md:p-8 rounded-[32px] max-w-2xl w-full shadow-2xl relative text-slate-900 dark:text-white my-auto">
                     <h3 className="text-lg md:text-2xl font-black text-slate-900 dark:text-white mb-4 md:mb-6 border-b border-slate-200 dark:border-white/15 pb-3 md:pb-4">Slip Upload Guidelines</h3>
                     
                     <div className="space-y-4 md:space-y-6">
-                        <div className="bg-slate-50 dark:bg-[#091022] p-4 md:p-5 rounded-2xl border border-slate-200 dark:border-white/15">
+                        <div className="bg-slate-50 dark:bg-[#091022] p-4 md:p-5 rounded-2xl border border-slate-200 dark:border-white/10">
                             <h4 className="text-[#F26B25] font-extrabold mb-2 md:mb-3 flex items-center gap-2 text-sm md:text-base"><Camera size={16}/> Bank Deposit / CDM Slips</h4>
                             <ul className="text-xs md:text-sm text-slate-600 dark:text-slate-300 list-disc pl-4 md:pl-5 space-y-1 md:space-y-2 leading-relaxed mb-4">
                                 <li>Capture the image clearly showing <strong className="text-slate-900 dark:text-white">all 4 corners</strong> of the slip.</li>
@@ -2228,7 +2462,7 @@ const EnrollmentTab = ({ businesses, setActiveTab }) => {
                                 </div>
                             </div>
                         </div>
-                        <div className="bg-slate-50 dark:bg-[#091022] p-4 md:p-5 rounded-2xl border border-slate-200 dark:border-white/15">
+                        <div className="bg-slate-50 dark:bg-[#091022] p-4 md:p-5 rounded-2xl border border-slate-200 dark:border-white/10">
                             <h4 className="text-blue-600 dark:text-blue-400 font-extrabold mb-2 md:mb-3 flex items-center gap-2 text-sm md:text-base"><MonitorPlay size={16}/> Bank Slip or e-Receipts</h4>
                             <ul className="text-xs md:text-sm text-slate-600 dark:text-slate-300 list-disc pl-4 md:pl-5 space-y-1 md:space-y-2 leading-relaxed mb-4">
                                 <li><strong className="text-slate-900 dark:text-white">Reference number, date, and time</strong> must be fully visible.</li>
@@ -2248,11 +2482,11 @@ const EnrollmentTab = ({ businesses, setActiveTab }) => {
                     </div>
 
                     <div className="mt-6 md:mt-8 flex flex-wrap justify-end gap-3 md:gap-4">
-                        <button onClick={() => setShowSlipInstructions(false)} className="px-4 md:px-6 py-2.5 md:py-3 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-white/10 dark:hover:bg-white/20 text-slate-700 dark:text-slate-200 text-xs md:text-sm font-bold transition-colors">Cancel</button>
-                        <button onClick={() => { document.getElementById('slip-upload')?.click(); setShowSlipInstructions(false); }} className="px-4 md:px-5 py-2.5 md:py-3 rounded-xl bg-blue-600 text-white text-xs md:text-sm font-bold hover:bg-blue-500 shadow-md transition-colors flex items-center gap-2">
+                        <button onClick={() => setShowSlipInstructions(false)} className="px-4 md:px-6 py-2.5 md:py-3 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-white/10 dark:hover:bg-white/20 text-slate-700 dark:text-slate-200 text-xs md:text-sm font-bold transition-colors cursor-pointer">Cancel</button>
+                        <button onClick={() => { document.getElementById('slip-upload')?.click(); setShowSlipInstructions(false); }} className="px-4 md:px-5 py-2.5 md:py-3 rounded-xl bg-blue-600 text-white text-xs md:text-sm font-bold hover:bg-blue-500 shadow-md transition-colors flex items-center gap-2 cursor-pointer">
                             <UploadCloud size={16} /> Choose from Gallery / Files
                         </button>
-                        <button onClick={() => { document.getElementById('slip-upload-camera')?.click(); setShowSlipInstructions(false); }} className="px-4 md:px-5 py-2.5 md:py-3 rounded-xl bg-emerald-600 text-white text-xs md:text-sm font-bold hover:bg-emerald-500 shadow-md transition-colors flex items-center gap-2">
+                        <button onClick={() => { document.getElementById('slip-upload-camera')?.click(); setShowSlipInstructions(false); }} className="px-4 md:px-5 py-2.5 md:py-3 rounded-xl bg-emerald-600 text-white text-xs md:text-sm font-bold hover:bg-emerald-500 shadow-md transition-colors flex items-center gap-2 cursor-pointer">
                             <Camera size={16} /> Take Photo (Camera)
                         </button>
                     </div>

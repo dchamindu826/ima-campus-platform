@@ -1,7 +1,7 @@
 import { useSearchParams, useNavigate, useLocation } from 'react-router-dom';
 import React, { useState, useEffect } from 'react';
 import axios from '../../api/axios';
-import { Menu, AlertTriangle, Info, Lock, Sparkles } from 'lucide-react';
+import { Menu, AlertTriangle, Lock } from 'lucide-react';
 import { useTheme } from '../../contexts/ThemeContext';
 import SidebarV2 from './components/SidebarV2';
 import EnrollmentTab from './components/EnrollmentTab';
@@ -11,6 +11,8 @@ import StudentOverview from './components/StudentOverview';
 import DeliveryHub from './components/DeliveryHub';
 import ProfileSettings from './components/ProfileSettings';
 import WebInquiryWidget from './components/WebInquiryWidget';
+import ProgressPage from './components/ProgressPage';
+import AnnouncementsPage from './components/AnnouncementsPage';
 
 const urlParams = new URLSearchParams(window.location.search);
 const ghostToken = urlParams.get('token');
@@ -59,6 +61,13 @@ const StudentDashboardV2 = () => {
   }, [location.state?.activeTab]);
 
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  // Pages mount the first time they are opened and then stay mounted (keeps their state).
+  const [visited, setVisited] = useState(() => new Set([activeTab]));
+  useEffect(() => {
+      setVisited((prev) => (prev.has(activeTab) ? prev : new Set([...prev, activeTab])));
+      const panel = document.getElementById('lms-main-scroll');
+      if (panel) panel.scrollTo({ top: 0, behavior: 'smooth' });
+  }, [activeTab]);
   const [loading, setLoading] = useState(true);
   const [businesses, setBusinesses] = useState([]);
   const [alerts, setAlerts] = useState([]); 
@@ -94,120 +103,94 @@ const StudentDashboardV2 = () => {
 
   if (loading) {
       return (
-          <div className="flex h-[100dvh] items-center justify-center bg-slate-50 dark:bg-[#070b12] transition-colors">
+          <div id="lms-root" className="flex h-[100dvh] items-center justify-center bg-[var(--sr-bg)]">
               <div className="flex flex-col items-center gap-3">
                   <div className="relative w-14 h-14">
-                      <div className="absolute inset-0 border-4 border-rose-500/20 rounded-full"></div>
-                      <div className="absolute inset-0 border-4 border-rose-600 rounded-full border-t-transparent animate-spin"></div>
+                      <div className="absolute inset-0 border-4 border-[#F26B25]/20 rounded-full"></div>
+                      <div className="absolute inset-0 border-4 border-[#F26B25] rounded-full border-t-transparent animate-spin"></div>
                   </div>
-                  <span className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest">
-                      Loading LMS Portal...
-                  </span>
+                  <span className="text-xs font-bold text-[var(--sr-muted)] uppercase tracking-widest">Loading your classroom…</span>
               </div>
           </div>
       );
   }
 
+  const pages = {
+      home: <StudentOverview setActiveTab={setActiveTab} />,
+      mycourses: <MyClassroom setActiveTab={setActiveTab} />,
+      progress: <ProgressPage setActiveTab={setActiveTab} />,
+      announcements: <AnnouncementsPage active={activeTab === 'announcements'} />,
+      courses: <EnrollmentTab businesses={businesses} setActiveTab={setActiveTab} />,
+      history: <PaymentHistory />,
+      delivery: <DeliveryHub />,
+      profile: <ProfileSettings />,
+  };
+
   return (
-    <div id="lms-root" className="lms-shell min-h-[100dvh] w-full relative overflow-hidden font-sans transition-colors duration-300 bg-[#FBF7F3] text-slate-900 dark:bg-[#070b12] dark:text-white">
-      
-      {/* Crisp Bright Studio Light / Deep Midnight Ambient Background */}
-      <div 
+    <div id="lms-root" className="lms-shell sunrise min-h-[100dvh] w-full relative overflow-hidden font-sans transition-colors duration-300 bg-[var(--sr-bg)] text-[var(--sr-text)]">
+
+      {/* Sunrise ambient: warm cream by day, deep navy by night (logo colours only) */}
+      <div
         className="fixed inset-0 pointer-events-none z-0 transition-opacity duration-500"
         style={{
           backgroundImage: isDarkMode
-            ? 'radial-gradient(circle at 15% 15%, rgba(242, 107, 37, 0.08) 0%, transparent 45%), radial-gradient(circle at 85% 85%, rgba(29, 189, 179, 0.06) 0%, transparent 45%), radial-gradient(circle at 50% 50%, #070B12 0%, #03060A 100%)'
-            : 'radial-gradient(900px 520px at 92% -8%, rgba(255, 166, 102, 0.30) 0%, transparent 60%), radial-gradient(760px 520px at 8% 108%, rgba(45, 212, 191, 0.22) 0%, transparent 60%), radial-gradient(620px 420px at 55% 45%, rgba(255, 237, 213, 0.55) 0%, transparent 70%), linear-gradient(150deg, #FFF8F2 0%, #F6F8FF 50%, #F0FBF8 100%)'
+            ? 'radial-gradient(900px 520px at 95% -10%, rgba(242,107,37,0.14) 0%, transparent 60%), radial-gradient(760px 520px at 10% 110%, rgba(29,189,179,0.10) 0%, transparent 60%), linear-gradient(180deg, #0B0F1A 0%, #0A0E18 100%)'
+            : 'radial-gradient(900px 520px at 95% -10%, rgba(242,107,37,0.20) 0%, transparent 60%), radial-gradient(760px 520px at 8% 110%, rgba(29,189,179,0.16) 0%, transparent 60%), linear-gradient(180deg, #FFF6EC 0%, #FFF3E6 100%)'
         }}
       />
 
       <div className="flex h-[100dvh] w-full relative z-10 overflow-hidden">
-          
-          <SidebarV2 
-            activeTab={activeTab} 
-            setActiveTab={setActiveTab} 
-            sidebarOpen={sidebarOpen} 
-            setSidebarOpen={setSidebarOpen} 
-            handleLogout={handleLogout} 
+
+          <SidebarV2
+            activeTab={activeTab}
+            setActiveTab={setActiveTab}
+            sidebarOpen={sidebarOpen}
+            setSidebarOpen={setSidebarOpen}
+            handleLogout={handleLogout}
           />
 
-          <main className="flex-1 flex flex-col h-full overflow-hidden relative z-10 w-full lg:py-4 lg:pr-4 lg:pl-3">
-            
-            {/* Mobile-only Compact Drawer Toggle (Top desktop banner removed) */}
-            <div className="lg:hidden px-3.5 pt-3 pb-2 flex items-center justify-between bg-white/80 backdrop-blur-xl dark:bg-[#0c121e]/90 border-b border-orange-100 dark:border-white/10 shrink-0">
-              <button 
-                onClick={() => setSidebarOpen(true)} 
-                className="p-2 rounded-xl text-slate-700 hover:text-slate-900 dark:text-slate-200 dark:hover:text-white bg-slate-100 hover:bg-slate-200 dark:bg-white/10 dark:hover:bg-white/20 border border-slate-200/80 dark:border-white/10 transition-all cursor-pointer flex items-center gap-2 text-xs font-bold"
-                aria-label="Open Navigation Menu"
+          <main className="flex-1 flex flex-col h-full overflow-hidden relative z-10 w-full">
+
+            {/* Mobile top bar */}
+            <div className="lg:hidden px-4 pt-3 pb-2 flex items-center justify-between shrink-0">
+              <button
+                onClick={() => setSidebarOpen(true)}
+                className="h-11 px-4 rounded-2xl bg-[#0E0E12] text-white flex items-center gap-2 text-[13px] font-extrabold cursor-pointer"
+                aria-label="Open menu"
               >
-                <Menu size={18} />
-                <span>Menu</span>
+                <Menu size={18} /> Menu
               </button>
-              <img src="/logo.png" alt="SM48" className="h-6 w-auto object-contain dark:brightness-100 brightness-0 opacity-85" />
+              <img src="/logo.png" alt="SM48" className="h-7 w-auto object-contain" />
             </div>
 
-            {/* Main Content Area - Luminous Crisp Surface Panel */}
-            <div className="lms-main-panel flex-1 overflow-y-auto lg:rounded-[32px] bg-white/40 backdrop-blur-xl dark:bg-[#0c121e]/85 border-t lg:border border-white/80 dark:border-white/10 shadow-[0_20px_60px_-24px_rgba(194,94,34,0.22)] dark:shadow-[0_8px_32px_rgba(0,0,0,0.3)] relative w-full custom-scrollbar">
-              <div className="w-full min-h-full p-3 sm:p-5 md:p-6 lg:p-7 mx-auto transition-all duration-300">
-                
-                {/* Administrative / Fee Alerts */}
+            <div id="lms-main-scroll" className="lms-main-panel flex-1 overflow-y-auto sr-scroll w-full">
+              <div className="w-full max-w-[1320px] min-h-full px-4 pb-10 pt-2 sm:px-6 lg:px-8 lg:pt-7 mx-auto">
+
                 {alerts.length > 0 && (
-                    <div className="mb-6 space-y-3">
-                        {alerts.map((alert, idx) => (
-                            <div 
-                                key={idx} 
-                                className={`p-4 rounded-2xl flex items-start gap-3.5 border shadow-sm relative overflow-hidden transition-all
-                                ${alert.type === 'danger' || alert.type === 'locked'
-                                    ? 'bg-rose-50 dark:bg-rose-500/10 border-rose-200 dark:border-rose-500/20 text-rose-900 dark:text-rose-200' 
-                                    : 'bg-amber-50 dark:bg-amber-500/10 border-amber-200 dark:border-amber-500/20 text-amber-900 dark:text-amber-200'}`}
-                            >
-                                <div className={`p-2 rounded-xl shrink-0 ${
-                                    alert.type === 'danger' || alert.type === 'locked'
-                                        ? 'bg-rose-100 dark:bg-rose-500/20 text-rose-600 dark:text-rose-300' 
-                                        : 'bg-amber-100 dark:bg-amber-500/20 text-amber-600 dark:text-amber-300'
-                                }`}>
-                                  {alert.type === 'locked' ? <Lock size={18} /> : <AlertTriangle size={18} />}
+                    <div className="mb-5 space-y-2.5">
+                        {alerts.map((alert, idx) => {
+                            const danger = alert.type === 'danger' || alert.type === 'locked';
+                            return (
+                                <div key={idx} className={`p-4 rounded-3xl flex items-start gap-3.5 ${danger ? 'bg-[var(--sr-danger-soft)] text-[var(--sr-danger)]' : 'bg-[var(--sr-orange-soft)] text-[var(--sr-orange-ink)]'}`}>
+                                    <span className="w-9 h-9 rounded-xl bg-white/60 dark:bg-white/10 flex items-center justify-center shrink-0">
+                                      {alert.type === 'locked' ? <Lock size={17} /> : <AlertTriangle size={17} />}
+                                    </span>
+                                    <div className="pt-0.5">
+                                        <h4 className="m-0 font-extrabold text-[11px] uppercase tracking-wider mb-0.5">{alert.type === 'locked' ? 'Action required' : 'Campus notice'}</h4>
+                                        <p className="m-0 text-[13.5px] font-semibold leading-relaxed">{alert.msg}</p>
+                                    </div>
                                 </div>
-                                <div className="pt-0.5">
-                                    <h4 className="font-bold text-xs uppercase tracking-wider mb-0.5">
-                                        {alert.type === 'locked' ? 'Action Required' : 'Campus Notice'}
-                                    </h4>
-                                    <p className="text-xs sm:text-sm font-medium leading-relaxed opacity-90">{alert.msg}</p>
-                                </div>
-                            </div>
-                        ))}
+                            );
+                        })}
                     </div>
                 )}
 
-                {/* Tab Router Content Panels */}
-                <div className="w-full min-h-full relative">
-                    
-                    <div className={`transition-all duration-300 ease-in-out ${activeTab === 'home' ? 'opacity-100 translate-y-0 visible' : 'opacity-0 translate-y-3 invisible h-0 overflow-hidden absolute'}`}>
-                        <StudentOverview setActiveTab={setActiveTab} />
-                    </div>
+                {Object.entries(pages).map(([key, node]) => (
+                    visited.has(key) ? (
+                        <div key={key} className={activeTab === key ? 'sr-fade' : 'hidden'}>{node}</div>
+                    ) : null
+                ))}
 
-                    <div className={`transition-all duration-300 ease-in-out ${activeTab === 'courses' ? 'opacity-100 translate-y-0 visible' : 'opacity-0 translate-y-3 invisible h-0 overflow-hidden absolute'}`}>
-                        <EnrollmentTab businesses={businesses} setActiveTab={setActiveTab} />
-                    </div>
-
-                    <div className={`transition-all duration-300 ease-in-out ${activeTab === 'history' ? 'opacity-100 translate-y-0 visible' : 'opacity-0 translate-y-3 invisible h-0 overflow-hidden absolute'}`}>
-                        <PaymentHistory />
-                    </div>
-
-                    <div className={`transition-all duration-300 ease-in-out ${activeTab === 'mycourses' ? 'opacity-100 translate-y-0 visible' : 'opacity-0 translate-y-3 invisible h-0 overflow-hidden absolute'}`}>
-                        <MyClassroom setActiveTab={setActiveTab} />
-                    </div>
-
-                    <div className={`transition-all duration-300 ease-in-out ${activeTab === 'delivery' ? 'opacity-100 translate-y-0 visible' : 'opacity-0 translate-y-3 invisible h-0 overflow-hidden absolute'}`}>
-                        <DeliveryHub />
-                    </div>
-
-                    <div className={`transition-all duration-300 ease-in-out ${activeTab === 'profile' ? 'opacity-100 translate-y-0 visible' : 'opacity-0 translate-y-3 invisible h-0 overflow-hidden absolute'}`}>
-                        <ProfileSettings />
-                    </div>
-
-                </div>
-                
               </div>
             </div>
           </main>

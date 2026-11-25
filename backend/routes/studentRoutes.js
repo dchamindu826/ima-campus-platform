@@ -7,7 +7,8 @@ const path = require('path');
 
 
 // 🔥 1. Middleware එක import කරගන්න (එක පාරක් පමණයි!)
-const { verifyToken, requireStudentDeleteAccess } = require('../middlewares/authMiddleware');
+const { verifyToken, requireStudentDeleteAccess, requireStaff } = require('../middlewares/authMiddleware');
+const communityController = require('../controllers/studentCommunityController');
 
 // Storage Configs
 const imageStorage = multer.diskStorage({
@@ -27,6 +28,27 @@ const uploadDocument = multer({ storage: documentStorage });
 // ==========================================
 
 router.get('/dashboard', verifyToken, studentController.getStudentDashboard);
+
+// 🌟 Community & progress (class wall, announcements, live attendance, progress)
+const wallImageStorage = multer.diskStorage({
+    destination: (req, file, cb) => { cb(null, 'storage/posts/'); },
+    filename: (req, file, cb) => { cb(null, 'wall_' + Date.now() + '_' + Math.round(Math.random() * 1E9) + path.extname(file.originalname)); }
+});
+const uploadWallImage = multer({
+    storage: wallImageStorage,
+    limits: { fileSize: 8 * 1024 * 1024 },
+    fileFilter: (req, file, cb) => cb(null, /^image\//.test(file.mimetype))
+});
+router.get('/wall', verifyToken, communityController.getWall);
+router.post('/wall/:id/react', verifyToken, communityController.reactToPost);
+router.get('/announcements', verifyToken, communityController.getAnnouncements);
+router.get('/live/next', verifyToken, communityController.getNextLive);
+router.post('/live/join', verifyToken, communityController.joinLive);
+router.get('/progress', verifyToken, communityController.getProgress);
+router.get('/wall-admin/posts', verifyToken, requireStaff, communityController.adminListWall);
+router.post('/wall-admin/posts', verifyToken, requireStaff, uploadWallImage.single('image'), communityController.adminCreatePost);
+router.patch('/wall-admin/posts/:id', verifyToken, requireStaff, communityController.adminUpdatePost);
+router.delete('/wall-admin/posts/:id', verifyToken, requireStaff, communityController.adminDeletePost);
 router.get('/available-enrollments', verifyToken, studentController.getAvailableEnrollments);
 router.get('/my-enrolled-subjects', verifyToken, studentController.getMyEnrolledSubjects);
 

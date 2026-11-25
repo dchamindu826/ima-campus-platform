@@ -3,6 +3,7 @@
 @plugin "@tailwindcss/typography";
 @import "./styles/bento.css";
 @import "./styles/lms-light.css";
+@import "./styles/sunrise.css";
 @import "./styles/erp.css";
 
 /* 🔥 FIX: Tailwind v4 Class-based Dark Mode 🔥 */

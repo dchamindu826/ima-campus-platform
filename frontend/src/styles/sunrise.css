@@ -1,0 +1,77 @@
+/* ==========================================================================
+   SM48 STUDENT LMS — "SUNRISE" DESIGN TOKENS
+   Logo colours only: orange #F26B25 · teal #1DBDB3 · navy #0B1226
+   Light = warm cream, Dark = deep navy. Sidebar is always black.
+   New student pages use these through Tailwind arbitrary values,
+   e.g. bg-[var(--sr-card)] text-[var(--sr-muted)].
+   Page roots carry .dark-preserve so the old global light remap leaves them alone.
+   ========================================================================== */
+#lms-root, .sr-portal {
+  --sr-bg: #FFF6EC;
+  --sr-card: #FFFFFF;
+  --sr-card-2: #FFF1E6;
+  --sr-text: #14110F;
+  --sr-muted: #6F655D;
+  --sr-line: #F0E4D8;
+  --sr-orange: #F26B25;
+  --sr-orange-soft: #FFE1CF;
+  --sr-orange-ink: #9A3B0E;
+  --sr-teal: #1DBDB3;
+  --sr-teal-soft: #D3F3F0;
+  --sr-teal-ink: #0B6660;
+  --sr-navy: #0B1226;
+  --sr-navy-soft: #E7ECF7;
+  --sr-navy-ink: #24324F;
+  --sr-danger: #E5384F;
+  --sr-danger-soft: #FDE3E7;
+  --sr-shadow: 0 1px 2px rgba(20, 17, 15, 0.04), 0 18px 40px -26px rgba(154, 59, 14, 0.35);
+  font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif;
+}
+
+html.dark #lms-root, html.dark .sr-portal {
+  --sr-bg: #0B0F1A;
+  --sr-card: #151B29;
+  --sr-card-2: #1C2335;
+  --sr-text: #F4F1EC;
+  --sr-muted: #9AA3B5;
+  --sr-line: rgba(255, 255, 255, 0.08);
+  --sr-orange-soft: #2F1A0F;
+  --sr-orange-ink: #FFAA7A;
+  --sr-teal-soft: #0D2A29;
+  --sr-teal-ink: #6FE3D9;
+  --sr-navy-soft: #18213A;
+  --sr-navy-ink: #AFC0E6;
+  --sr-danger-soft: #3A1219;
+  --sr-shadow: 0 1px 0 rgba(255, 255, 255, 0.03) inset, 0 18px 40px -26px rgba(0, 0, 0, 0.8);
+}
+
+#lms-root .sr-page, .sr-portal .sr-page { color: var(--sr-text); }
+#lms-root .sr-card, .sr-portal .sr-card {
+  background: var(--sr-card);
+  border-radius: 28px;
+  box-shadow: var(--sr-shadow);
+}
+#lms-root .sr-input, .sr-portal .sr-input {
+  width: 100%;
+  min-height: 46px;
+  padding: 0 16px;
+  border-radius: 16px;
+  border: 1.5px solid var(--sr-line);
+  background: var(--sr-card);
+  color: var(--sr-text);
+  font: inherit;
+  font-size: 14px;
+  outline: none;
+  transition: border-color .15s, box-shadow .15s;
+}
+#lms-root .sr-input:focus, .sr-portal .sr-input:focus { border-color: var(--sr-orange); box-shadow: 0 0 0 4px rgba(242, 107, 37, 0.15); }
+#lms-root .sr-input::placeholder, .sr-portal .sr-input::placeholder { color: var(--sr-muted); opacity: .8; }
+#lms-root .sr-scroll::-webkit-scrollbar, .sr-portal .sr-scroll::-webkit-scrollbar { width: 8px; height: 8px; }
+#lms-root .sr-scroll::-webkit-scrollbar-thumb, .sr-portal .sr-scroll::-webkit-scrollbar-thumb { background: var(--sr-line); border-radius: 8px; }
+
+@keyframes srFadeUp { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+#lms-root .sr-fade, .sr-portal .sr-fade { animation: srFadeUp .35s ease both; }
+@media (prefers-reduced-motion: reduce) { #lms-root .sr-fade, .sr-portal .sr-fade { animation: none; } }
+
+/* Sunrise shell: the main panel is just a transparent scroller (legacy lms-light gave it a glass fill). */
+html #lms-root.sunrise .lms-main-panel { background: transparent !important; border-color: transparent !important; box-shadow: none !important; }

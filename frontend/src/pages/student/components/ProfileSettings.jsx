@@ -1,9 +1,18 @@
 import React, { useState } from 'react';
-import LmsPageHeader from './LmsPageHeader';
 import axios from '../../../api/axios';
-import { User, Lock, Save, Loader2, Camera, Settings, MapPin } from 'lucide-react';
+import { User, Lock, Save, Loader2, Camera, MapPin, Phone, IdCard } from 'lucide-react';
+import { PageHead, Card, CardTitle } from './sunrise/ui';
 import toast from 'react-hot-toast';
 import { resolveAvatarUrl } from '../../../utils/avatarUtils';
+
+function Field({ label, children }) {
+    return (
+        <label className="block">
+            <span className="block text-[12.5px] font-extrabold text-[var(--sr-muted)] mb-1.5">{label}</span>
+            {children}
+        </label>
+    );
+}
 
 export default function ProfileSettings() {
     const user = JSON.parse(localStorage.getItem('user') || '{}') || {};
@@ -119,116 +128,86 @@ export default function ProfileSettings() {
         }
     };
 
+    const fullName = `${user.fName || user.firstName || ''} ${user.lName || user.lastName || ''}`.trim() || 'Student';
+    const ro = 'sr-input !bg-[var(--sr-card-2)] !border-transparent cursor-not-allowed opacity-90';
+
     return (
-        <div className="w-full max-w-5xl mx-auto animate-fade-in pb-20">
-            <LmsPageHeader icon={Settings} eyebrow="Account" title="Profile Settings" subtitle="Manage your account details and security." tone="rose" />
+        <div className="sr-page dark-preserve w-full pb-10">
+            <PageHead eyebrow="Account" title="My profile" subtitle="Update your photo and delivery address, or change your password." />
 
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-                {/* 1. Profile Details Form */}
-                <div className="lg:col-span-2 bg-gradient-to-br from-white/10 to-white/5 backdrop-blur-2xl border border-white/20 shadow-2xl rounded-[3rem] p-6 md:p-10 border border-white/20">
-                    <h3 className="text-xl font-bold text-white mb-8 flex items-center gap-3"><User className="text-orange-400"/> Personal Information</h3>
-                    
-                    <form onSubmit={handleSaveDetails} className="space-y-6">
-                        <div className="flex flex-col items-center sm:flex-row gap-6 mb-8 bg-black/20 backdrop-blur-xl p-6 rounded-3xl border border-white/20">
-                            <div className="relative group cursor-pointer w-28 h-28 shrink-0">
-                                <div className="absolute inset-0 rounded-full bg-gradient-to-tr from-red-600 to-orange-500 shadow-[0_0_15px_rgba(239,68,68,0.5)]"></div>
-                                <img 
-                                    src={previewUrl || resolveAvatarUrl(null, user.phone || user.whatsapp, axios.defaults?.baseURL)} 
-                                    alt="Profile" 
-                                    className="absolute inset-1 w-[calc(100%-8px)] h-[calc(100%-8px)] rounded-full object-cover z-10 bg-black/20 backdrop-blur-xl" 
-                                    onError={(e) => {
-                                        e.target.onerror = null;
-                                        e.target.src = resolveAvatarUrl(null, user.phone || user.whatsapp, axios.defaults?.baseURL);
-                                    }}
-                                />
-                                
-                                <label className="absolute inset-1 rounded-full bg-black/60 z-20 flex flex-col items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer">
-                                    <Camera size={20} className="text-white mb-1"/>
-                                    <span className="text-[10px] font-bold text-white uppercase tracking-widest">Change</span>
-                                    <input type="file" accept="image/*" className="hidden" onChange={handleImageChange} />
-                                </label>
-                            </div>
-                            <div className="text-center sm:text-left">
-                                <h4 className="text-lg font-bold text-white">Profile Picture</h4>
-                                <p className="text-xs text-white/80 font-medium mt-1 mb-3 font-medium">Upload a square image (JPG, PNG). Max 2MB.</p>
-                            </div>
-                        </div>
+            <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+                {/* Identity card */}
+                <section className="dark-preserve xl:col-span-4 rounded-[32px] p-6 sm:p-7 text-white flex flex-col items-center text-center"
+                    style={{ background: 'radial-gradient(420px 240px at 100% 0%, rgba(242,107,37,.5), transparent 60%), radial-gradient(320px 220px at 0% 100%, rgba(29,189,179,.35), transparent 60%), linear-gradient(160deg,#0B1226,#1A2547)' }}>
+                    <label className="relative cursor-pointer group" title="Change photo">
+                        <img
+                            src={previewUrl || resolveAvatarUrl(null, user.phone || user.whatsapp, axios.defaults?.baseURL)}
+                            onError={(e) => { e.target.onerror = null; e.target.src = resolveAvatarUrl(null, user.phone || user.whatsapp, axios.defaults?.baseURL); }}
+                            alt="Profile"
+                            className="w-32 h-32 rounded-[32px] object-cover ring-4 ring-white/15"
+                        />
+                        <span className="absolute -bottom-2 -right-2 w-11 h-11 rounded-2xl bg-[#F26B25] text-white flex items-center justify-center shadow-lg group-hover:scale-110 transition-transform"><Camera size={19} /></span>
+                        <input type="file" accept="image/*" className="hidden" onChange={handleImageChange} />
+                    </label>
+                    <h2 className="m-0 mt-5 text-[24px] font-extrabold tracking-[-0.02em]">{fullName}</h2>
+                    <p className="m-0 mt-1 text-[13px] text-white/70 font-semibold">{[details.city, details.district].filter(Boolean).join(', ') || 'SM48 student'}</p>
+                    {dpFile && <p className="m-0 mt-3 text-[12.5px] font-bold text-[#FFAA7A]">New photo selected — press Save changes.</p>}
+                    <div className="w-full mt-6 grid gap-2 text-left">
+                        <div className="rounded-2xl bg-white/10 px-4 py-3 flex items-center gap-3"><Phone size={16} className="text-[#6FE3D9]" /><span className="text-[13.5px] font-bold">{user.phone || '—'}</span></div>
+                        <div className="rounded-2xl bg-white/10 px-4 py-3 flex items-center gap-3"><IdCard size={16} className="text-[#6FE3D9]" /><span className="text-[13.5px] font-bold">{user.nic || 'NIC not added'}</span></div>
+                    </div>
+                </section>
 
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
-                            <div>
-                                <label className="text-[10px] font-bold text-white/80 font-medium uppercase tracking-widest mb-2 block">First Name</label>
-                                <input type="text" value={user.fName || user.firstName || ''} disabled className="w-full bg-black/20 backdrop-blur-xl border border-white/20 rounded-2xl p-4 text-white/80 font-medium outline-none text-sm cursor-not-allowed" />
+                <div className="xl:col-span-8 space-y-5">
+                    <Card>
+                        <form onSubmit={handleSaveDetails}>
+                            <CardTitle icon={User} title="Personal details" tone="orange" />
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                <Field label="First name"><input type="text" value={user.fName || user.firstName || ''} disabled className={ro} /></Field>
+                                <Field label="Last name"><input type="text" value={user.lName || user.lastName || ''} disabled className={ro} /></Field>
+                                <Field label="Phone"><input type="text" value={user.phone || ''} disabled className={ro} /></Field>
+                                <Field label="NIC"><input type="text" value={user.nic || ''} disabled className={ro} /></Field>
                             </div>
-                            <div>
-                                <label className="text-[10px] font-bold text-white/80 font-medium uppercase tracking-widest mb-2 block">Last Name</label>
-                                <input type="text" value={user.lName || user.lastName || ''} disabled className="w-full bg-black/20 backdrop-blur-xl border border-white/20 rounded-2xl p-4 text-white/80 font-medium outline-none text-sm cursor-not-allowed" />
-                            </div>
-                            <div>
-                                <label className="text-[10px] font-bold text-white/80 font-medium uppercase tracking-widest mb-2 block">Phone Number</label>
-                                <input type="text" value={user.phone || ''} disabled className="w-full bg-black/20 backdrop-blur-xl border border-white/20 rounded-2xl p-4 text-white/80 font-medium outline-none text-sm cursor-not-allowed" />
-                            </div>
-                            <div>
-                                <label className="text-[10px] font-bold text-white/80 font-medium uppercase tracking-widest mb-2 block">NIC</label>
-                                <input type="text" value={user.nic || ''} disabled className="w-full bg-black/20 backdrop-blur-xl border border-white/20 rounded-2xl p-4 text-white/80 font-medium outline-none text-sm cursor-not-allowed" />
-                            </div>
-                        </div>
+                            <p className="m-0 mt-2 text-[12px] text-[var(--sr-muted)]">Need to change your name, phone or NIC? Contact the class coordinator.</p>
 
-                        <div className="pt-6 mt-6 border-t border-white/20">
-                            <h4 className="text-sm font-bold text-white mb-4 flex items-center gap-2"><MapPin size={16} className="text-emerald-400"/> Delivery Address</h4>
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
-                                <div>
-                                    <label className="text-[10px] font-bold text-white/70 font-medium uppercase tracking-widest mb-2 block">House Number</label>
-                                    <input type="text" name="addressHouseNo" value={details.addressHouseNo} onChange={handleDetailsChange} placeholder="e.g. 123/A" className="w-full bg-black/20 backdrop-blur-xl border border-white/20 rounded-2xl p-4 text-white outline-none focus:border-red-500 transition-all text-sm shadow-inner" />
-                                </div>
-                                <div>
-                                    <label className="text-[10px] font-bold text-white/70 font-medium uppercase tracking-widest mb-2 block">Street Name</label>
-                                    <input type="text" name="addressStreet" value={details.addressStreet} onChange={handleDetailsChange} placeholder="Main Street" className="w-full bg-black/20 backdrop-blur-xl border border-white/20 rounded-2xl p-4 text-white outline-none focus:border-red-500 transition-all text-sm shadow-inner" />
-                                </div>
-                                <div>
-                                    <label className="text-[10px] font-bold text-white/70 font-medium uppercase tracking-widest mb-2 block">City / Town</label>
-                                    <input type="text" name="city" value={details.city} onChange={handleDetailsChange} placeholder="Your City" className="w-full bg-black/20 backdrop-blur-xl border border-white/20 rounded-2xl p-4 text-white outline-none focus:border-red-500 transition-all text-sm shadow-inner" />
-                                </div>
-                                <div>
-                                    <label className="text-[10px] font-bold text-white/70 font-medium uppercase tracking-widest mb-2 block">District</label>
-                                    <select name="district" value={details.district} onChange={handleDetailsChange} className="w-full bg-black/20 backdrop-blur-xl border border-white/20 rounded-2xl p-4 text-white outline-none focus:border-red-500 transition-all text-sm shadow-inner cursor-pointer appearance-none">
-                                        <option value="" disabled className="bg-black/20 backdrop-blur-2xl">Select District</option>
-                                        {districts.map(d => <option key={d} value={d} className="bg-black/20 backdrop-blur-2xl">{d}</option>)}
+                            <div className="mt-6 mb-4 flex items-center gap-2.5 text-[15px] font-extrabold text-[var(--sr-text)]">
+                                <span className="w-9 h-9 rounded-xl bg-[var(--sr-teal-soft)] text-[var(--sr-teal-ink)] flex items-center justify-center"><MapPin size={17} /></span>
+                                Delivery address
+                            </div>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                <Field label="House no."><input type="text" name="addressHouseNo" value={details.addressHouseNo} onChange={handleDetailsChange} placeholder="e.g. 123/A" className="sr-input" /></Field>
+                                <Field label="Street"><input type="text" name="addressStreet" value={details.addressStreet} onChange={handleDetailsChange} placeholder="Main Street" className="sr-input" /></Field>
+                                <Field label="City"><input type="text" name="city" value={details.city} onChange={handleDetailsChange} placeholder="Your city" className="sr-input" /></Field>
+                                <Field label="District">
+                                    <select name="district" value={details.district} onChange={handleDetailsChange} className="sr-input cursor-pointer">
+                                        <option value="">Select district</option>
+                                        {districts.map((d) => <option key={d} value={d}>{d}</option>)}
                                     </select>
-                                </div>
+                                </Field>
                             </div>
-                        </div>
+                            <div className="mt-6 flex justify-end">
+                                <button type="submit" disabled={loading} className="h-12 px-6 rounded-2xl bg-[var(--sr-orange)] text-white text-[14.5px] font-extrabold flex items-center gap-2 shadow-[0_12px_26px_-12px_rgba(242,107,37,0.85)] disabled:opacity-60 cursor-pointer">
+                                    {loading ? <Loader2 size={18} className="animate-spin" /> : <Save size={18} />} Save changes
+                                </button>
+                            </div>
+                        </form>
+                    </Card>
 
-                        <div className="pt-4 border-t border-white/20">
-                            <button type="submit" disabled={loading} className="bg-gradient-to-r from-red-600 to-red-800 hover:from-red-500 hover:to-red-700 text-white font-bold py-3.5 px-8 rounded-xl transition-all shadow-[0_0_15px_rgba(239,68,68,0.4)] disabled:opacity-70 flex items-center justify-center gap-2 text-sm uppercase tracking-widest w-full sm:w-auto">
-                                {loading ? <Loader2 size={18} className="animate-spin"/> : <><Save size={18}/> Update Profile</>}
-                            </button>
-                        </div>
-                    </form>
-                </div>
-
-                {/* 2. Change Password Form */}
-                <div className="bg-gradient-to-br from-white/10 to-white/5 backdrop-blur-2xl border border-white/20 shadow-2xl rounded-[3rem] p-6 md:p-8 border border-white/20 h-max">
-                    <h3 className="text-xl font-bold text-white mb-6 flex items-center gap-3"><Lock className="text-red-500"/> Security</h3>
-                    <form onSubmit={handleSavePassword} className="space-y-5">
-                        <div>
-                            <label className="text-[10px] font-bold text-white/80 font-medium uppercase tracking-widest mb-2 block">Current Password</label>
-                            <input type="password" required value={passwords.currentPassword} onChange={e => setPasswords({...passwords, currentPassword: e.target.value})} className="w-full bg-black/20 backdrop-blur-xl border border-white/20 rounded-2xl p-4 text-white outline-none focus:border-red-500 transition-all text-sm shadow-inner" />
-                        </div>
-                        <div>
-                            <label className="text-[10px] font-bold text-white/80 font-medium uppercase tracking-widest mb-2 block">New Password</label>
-                            <input type="password" required value={passwords.newPassword} onChange={e => setPasswords({...passwords, newPassword: e.target.value})} className="w-full bg-black/20 backdrop-blur-xl border border-white/20 rounded-2xl p-4 text-white outline-none focus:border-red-500 transition-all text-sm shadow-inner" />
-                        </div>
-                        <div>
-                            <label className="text-[10px] font-bold text-white/80 font-medium uppercase tracking-widest mb-2 block">Confirm New Password</label>
-                            <input type="password" required value={passwords.confirmPassword} onChange={e => setPasswords({...passwords, confirmPassword: e.target.value})} className="w-full bg-black/20 backdrop-blur-xl border border-white/20 rounded-2xl p-4 text-white outline-none focus:border-red-500 transition-all text-sm shadow-inner" />
-                        </div>
-                        
-                        <div className="pt-2">
-                            <button type="submit" disabled={passLoading} className="w-full bg-black/20 backdrop-blur-xl hover:bg-black/60 border border-red-500/50 hover:border-red-500 text-red-400 hover:text-red-300 font-bold py-3.5 rounded-xl transition-all disabled:opacity-70 flex items-center justify-center gap-2 text-sm uppercase tracking-widest shadow-inner">
-                                {passLoading ? <Loader2 size={18} className="animate-spin"/> : 'Update Password'}
-                            </button>
-                        </div>
-                    </form>
+                    <Card>
+                        <form onSubmit={handleSavePassword}>
+                            <CardTitle icon={Lock} title="Change password" tone="navy" />
+                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                                <Field label="Current password"><input type="password" required value={passwords.currentPassword} onChange={(e) => setPasswords({ ...passwords, currentPassword: e.target.value })} className="sr-input" autoComplete="current-password" /></Field>
+                                <Field label="New password"><input type="password" required value={passwords.newPassword} onChange={(e) => setPasswords({ ...passwords, newPassword: e.target.value })} className="sr-input" autoComplete="new-password" /></Field>
+                                <Field label="Confirm new password"><input type="password" required value={passwords.confirmPassword} onChange={(e) => setPasswords({ ...passwords, confirmPassword: e.target.value })} className="sr-input" autoComplete="new-password" /></Field>
+                            </div>
+                            <div className="mt-5 flex justify-end">
+                                <button type="submit" disabled={passLoading} className="h-12 px-6 rounded-2xl bg-[var(--sr-navy)] text-white dark:bg-white dark:text-[#0B1226] text-[14.5px] font-extrabold flex items-center gap-2 disabled:opacity-60 cursor-pointer">
+                                    {passLoading ? <Loader2 size={18} className="animate-spin" /> : <Lock size={18} />} Update password
+                                </button>
+                            </div>
+                        </form>
+                    </Card>
                 </div>
             </div>
         </div>

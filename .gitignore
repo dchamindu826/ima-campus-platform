@@ -34,4 +34,5 @@ restricted_backups/
 *.xlsx
 *.xls
 *.db
+*.patch
 

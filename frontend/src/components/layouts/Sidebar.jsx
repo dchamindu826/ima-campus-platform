@@ -9,7 +9,8 @@ import {
   Archive, HardDrive, CalendarDays, CalendarCheck, CheckSquare, History,
   Music, Palette, ChevronLeft, ChevronRight, Megaphone, X, BarChart, PieChart, Calendar, Menu,
   PhoneCall, UserPlus, Repeat, GraduationCap, TrendingUp, Box, Activity, ShieldCheck, RefreshCw, Layers, Mic, Upload, Video, Sun, Moon, Sparkles, Wand2, Send,
-  BrainCircuit, MessageSquareText, BookOpen, Bot, Briefcase, Trophy, CreditCard, Search, Receipt
+  BrainCircuit, MessageSquareText, BookOpen, Bot, Briefcase, Trophy, CreditCard, Search, Receipt,
+  MessageSquareHeart,
 } from 'lucide-react';
 
 export default function Sidebar({ loggedInUser, handleLogout, isSidebarOpen, setIsSidebarOpen, currentBg, setBgImage, isDarkMode, toggleThemeMode, appTheme = 'classic', setAppTheme }) {
@@ -631,6 +632,10 @@ export default function Sidebar({ loggedInUser, handleLogout, isSidebarOpen, set
                   <Megaphone size={18} className={getIconColorClass('yellow')} /> 
                   {isSidebarOpen && <span className="truncate text-sm">Announcements & Events</span>}
                 </NavLink>
+                <NavLink to="/admin/class-wall" className={getNavLinkClass}>
+                  <MessageSquareHeart size={18} className={getIconColorClass('orange')} />
+                  {isSidebarOpen && <span className="truncate text-sm">Class Wall</span>}
+                </NavLink>
                 <NavLink to="/admin/content-hub" className={getNavLinkClass}>
                   <MonitorPlay size={18} className={getIconColorClass('purple')} /> 
                   {isSidebarOpen && <span className="truncate text-sm">Content Hub</span>}
@@ -794,6 +799,7 @@ export default function Sidebar({ loggedInUser, handleLogout, isSidebarOpen, set
               <>
                 <NavLink to="/admin/stats-hub" className={getNavLinkClass}><Sparkles size={18} className={getIconColorClass('cyan')} /> {isSidebarOpen && <span className="truncate text-sm">LUMI AI Analyser</span>}</NavLink>
                 <NavLink to="/admin/announcements" className={getNavLinkClass}><Megaphone size={18} className={getIconColorClass('yellow')} /> {isSidebarOpen && <span className="truncate text-sm">Announcements</span>}</NavLink>
+                <NavLink to="/admin/class-wall" className={getNavLinkClass}><MessageSquareHeart size={18} className={getIconColorClass('orange')} /> {isSidebarOpen && <span className="truncate text-sm">Class Wall</span>}</NavLink>
                 <NavLink to="/admin/content-hub" className={getNavLinkClass}><MonitorPlay size={18} className={getIconColorClass('purple')} /> {isSidebarOpen && <span className="truncate text-sm">Content Hub</span>}</NavLink>
                 <NavLink to="/paper-guider/hub" className={getNavLinkClass}><Trophy size={18} className={getIconColorClass('amber')} /> {isSidebarOpen && <span className="truncate text-sm">Paper & Ranking Hub</span>}</NavLink>
                 <NavLink to="/manager/pusthakalaya" className={getNavLinkClass}><BookOpen size={18} className={getIconColorClass('amber')} /> {isSidebarOpen && <span className="truncate text-sm">IMA පුස්තකාලය</span>}</NavLink>
