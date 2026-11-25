@@ -18,6 +18,35 @@ export default function MyClassroom() {
 
     const backendBaseUrl = axios.defaults.baseURL ? axios.defaults.baseURL.replace('/api', '') : 'https://sm48pro.lk';
 
+    const resolveLecturerPhoto = (photo, name, courseName) => {
+        if (photo && (photo.startsWith('http://') || photo.startsWith('https://'))) return photo;
+        if (photo && (photo.startsWith('/uploads/') || photo.startsWith('uploads/'))) {
+            return `${backendBaseUrl}${photo.startsWith('/') ? '' : '/'}${photo}`;
+        }
+        const n = (name || '').toLowerCase();
+        const c = (courseName || '').toLowerCase();
+        if (n.includes('senanayake') || c.includes('01')) {
+            return `${backendBaseUrl}/uploads/academic/eng-senanayake.png`;
+        }
+        if (n.includes('jayasuriya') || c.includes('02') || n.includes('doctor')) {
+            return `${backendBaseUrl}/uploads/academic/dr-jayasuriya.png`;
+        }
+        if (n.includes('perera') || c.includes('03') || n.includes('chem')) {
+            return `${backendBaseUrl}/uploads/academic/prof-perera.png`;
+        }
+        return `${backendBaseUrl}/uploads/academic/eng-senanayake.png`;
+    };
+
+    const resolveLecturerTitle = (title, name, courseName) => {
+        if (title && !title.startsWith('/')) return title;
+        const n = (name || '').toLowerCase();
+        const c = (courseName || '').toLowerCase();
+        if (n.includes('senanayake') || c.includes('01')) return 'Senior Combined Mathematics Specialist';
+        if (n.includes('jayasuriya') || c.includes('02')) return 'Consultant Physician & Biology Specialist';
+        if (n.includes('perera') || c.includes('03')) return 'Senior Chemistry Lecturer';
+        return 'Senior Faculty Lecturer';
+    };
+
     useEffect(() => {
         axios.get('/student/classroom')
             .then(res => {
@@ -111,26 +140,29 @@ export default function MyClassroom() {
     // Color themes for subject cards
     const cardThemes = [
         {
+            bgGradient: 'linear-gradient(135deg, #F26B25 0%, #D9521A 100%)',
             gradient: 'from-[#F26B25] to-[#D9521A]',
             accent: '#F26B25',
             badgeBg: 'bg-[#F26B25]/10 text-[#F26B25] border-[#F26B25]/25',
-            glow: 'rgba(242,107,37,0.18)',
+            glow: 'rgba(242,107,37,0.25)',
             iconBg: 'bg-[#F26B25]',
             btnBg: 'bg-[#F26B25] hover:bg-[#D9521A]'
         },
         {
+            bgGradient: 'linear-gradient(135deg, #1DBDB3 0%, #0D9488 100%)',
             gradient: 'from-[#1DBDB3] to-[#0D9488]',
             accent: '#1DBDB3',
             badgeBg: 'bg-[#1DBDB3]/10 text-[#0D9488] dark:text-[#1DBDB3] border-[#1DBDB3]/25',
-            glow: 'rgba(29,189,179,0.18)',
+            glow: 'rgba(29,189,179,0.25)',
             iconBg: 'bg-[#1DBDB3]',
             btnBg: 'bg-[#1DBDB3] hover:bg-[#0D9488]'
         },
         {
+            bgGradient: 'linear-gradient(135deg, #0B1226 0%, #1A2547 100%)',
             gradient: 'from-[#0B1226] to-[#24324F]',
             accent: '#0B1226',
             badgeBg: 'bg-[#0B1226]/10 text-[#0B1226] dark:bg-white/10 dark:text-white border-white/20',
-            glow: 'rgba(11,18,38,0.18)',
+            glow: 'rgba(11,18,38,0.25)',
             iconBg: 'bg-[#0B1226] dark:bg-[#24324F]',
             btnBg: 'bg-[#0B1226] hover:bg-[#1A2547] dark:bg-white dark:text-[#0B1226] dark:hover:bg-slate-100'
         }
@@ -296,6 +328,8 @@ export default function MyClassroom() {
                             {filteredCourses.map((course, idx) => {
                                 const theme = cardThemes[idx % cardThemes.length];
                                 const isPaper = course.courseType === 2;
+                                const lecturerImg = resolveLecturerPhoto(course.lecturerPhoto, course.lecturerName, course.name);
+                                const lecturerRole = resolveLecturerTitle(course.lecturerTitle, course.lecturerName, course.name);
 
                                 return (
                                     <div
@@ -305,28 +339,37 @@ export default function MyClassroom() {
                                     >
                                         {/* Subtle top gradient accent */}
                                         <div
-                                            className={`absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r ${theme.gradient}`}
+                                            style={{ background: theme.bgGradient }}
+                                            className="absolute top-0 left-0 right-0 h-1.5"
                                         />
 
                                         <div>
-                                            {/* Card Top Row: Code Badge + Format */}
-                                            <div className="flex items-center justify-between gap-2 mb-4">
-                                                <div className="flex items-center gap-2">
-                                                    <span className={`w-11 h-11 rounded-2xl flex items-center justify-center font-black text-xs text-white ${theme.iconBg} shadow-sm group-hover:scale-105 transition-transform`}>
-                                                        {(course.code || course.name || 'SUB').slice(0, 3).toUpperCase()}
-                                                    </span>
+                                            {/* Card Top Row: Large Elegant ERP Logo Badge + Format & Access */}
+                                            <div className="flex items-center justify-between gap-3 mb-5">
+                                                <div className="flex items-center gap-3">
+                                                    {/* 🔥 Large Enhanced ERP Logo Badge 🔥 */}
+                                                    <div 
+                                                        style={{ background: theme.bgGradient }}
+                                                        className="w-14 h-14 sm:w-16 sm:h-16 rounded-[22px] flex flex-col items-center justify-center text-white shadow-lg group-hover:scale-105 group-hover:shadow-xl transition-all duration-300 ring-2 ring-white/35 dark:ring-white/15 border border-white/20 shrink-0 relative overflow-hidden"
+                                                    >
+                                                        <div className="absolute -top-3 -left-3 w-8 h-8 rounded-full bg-white/30 blur-sm pointer-events-none" />
+                                                        <GraduationCap size={20} className="text-white drop-shadow-sm mb-0.5" />
+                                                        <span className="text-[12px] sm:text-[13px] font-black tracking-wider uppercase leading-none drop-shadow">
+                                                            ERP
+                                                        </span>
+                                                    </div>
                                                     <div>
                                                         <span className="block text-[11px] font-black uppercase tracking-wider text-[var(--sr-muted)]">
                                                             {course.stream || selectedBusiness?.name || 'Classroom'}
                                                         </span>
-                                                        <span className="block text-xs font-bold text-[var(--sr-text)]">
+                                                        <span className="block text-xs font-bold text-[var(--sr-text)] mt-0.5">
                                                             {isPaper ? '📝 Paper Class' : '📘 Theory Class'}
                                                         </span>
                                                     </div>
                                                 </div>
 
-                                                <span className="px-2.5 py-1 rounded-full text-[10.5px] font-black uppercase tracking-wider bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25">
-                                                    Full Access
+                                                <span className="px-3 py-1 rounded-full text-[11px] font-black uppercase tracking-wider bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25 shrink-0 flex items-center gap-1 shadow-xs">
+                                                    <CheckCircle2 size={11} /> Full Access
                                                 </span>
                                             </div>
 
@@ -335,10 +378,43 @@ export default function MyClassroom() {
                                                 {course.name}
                                             </h3>
 
-                                            {/* Lecturer */}
-                                            <div className="mt-2.5 flex items-center gap-2 text-[13px] font-bold text-[var(--sr-muted)]">
-                                                <span className="text-base">👨‍🏫</span>
-                                                <span className="truncate">{course.lecturerName || 'Eng. S. Senanayake'}</span>
+                                            {/* 🔥 Dedicated Lecturer Profile Row with Photo 🔥 */}
+                                            <div className="mt-4 p-3 rounded-2xl bg-[var(--sr-card-2,#f8f6f0)] dark:bg-black/25 border border-[var(--sr-card-border,rgba(0,0,0,0.06))] flex items-center gap-3 group/lecturer transition-all hover:border-[#F26B25]/30">
+                                                <div className="relative shrink-0">
+                                                    <div className="w-12 h-12 rounded-full overflow-hidden border-2 border-white dark:border-[#1A2547] shadow-md ring-2 ring-[#F26B25]/25 bg-gradient-to-br from-[#0B1226] to-[#1A2547] flex items-center justify-center">
+                                                        <img 
+                                                            src={lecturerImg} 
+                                                            alt={course.lecturerName || 'Lecturer'} 
+                                                            className="w-full h-full object-cover object-top group-hover/lecturer:scale-110 transition-transform duration-300"
+                                                            onError={(e) => {
+                                                                e.currentTarget.style.display = 'none';
+                                                                const fb = e.currentTarget.parentElement?.querySelector('.lecturer-initial');
+                                                                if (fb) fb.style.display = 'flex';
+                                                            }}
+                                                        />
+                                                        <div 
+                                                            style={{ display: 'none' }}
+                                                            className="lecturer-initial w-full h-full items-center justify-center font-black text-white text-base bg-gradient-to-br from-[#F26B25] to-[#D9521A]"
+                                                        >
+                                                            {(course.lecturerName || 'L').charAt(0)}
+                                                        </div>
+                                                    </div>
+                                                    <span className="absolute -bottom-0.5 -right-0.5 w-4 h-4 rounded-full bg-emerald-500 border-2 border-white dark:border-[#0B1226] flex items-center justify-center text-[9px] font-black text-white shadow-sm" title="Verified Faculty">
+                                                        ✓
+                                                    </span>
+                                                </div>
+
+                                                <div className="min-w-0 flex-1">
+                                                    <div className="flex items-center gap-1.5">
+                                                        <span className="text-[13.5px] sm:text-[14.5px] font-black text-[var(--sr-text)] truncate leading-tight group-hover/lecturer:text-[#F26B25] transition-colors">
+                                                            {course.lecturerName || (course.id === 8 ? 'Eng. S. Senanayake' : course.id === 9 ? 'Dr. K. Jayasuriya' : 'Prof. H. Perera')}
+                                                        </span>
+                                                        <CheckCircle2 size={13} className="text-[#1DBDB3] shrink-0" fill="currentColor" />
+                                                    </div>
+                                                    <span className="block text-[11px] sm:text-[11.5px] font-bold text-[var(--sr-muted)] truncate mt-0.5">
+                                                        {lecturerRole}
+                                                    </span>
+                                                </div>
                                             </div>
 
                                             {/* Content Highlights */}

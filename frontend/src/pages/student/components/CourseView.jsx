@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import axios from '../../../api/axios';
-import { Loader2, Video, MonitorPlay, FileText, FileSignature, CheckCircle, ArrowLeft, X, Lock, CalendarDays, FolderOpen, ChevronDown, Maximize, Minimize, Play, SkipForward, Pause, Info, Sparkles, Download, Trophy, Clock, Layers, ExternalLink } from 'lucide-react';
+import { Loader2, Video, MonitorPlay, FileText, FileSignature, CheckCircle, CheckCircle2, ArrowLeft, X, Lock, CalendarDays, FolderOpen, ChevronDown, Maximize, Minimize, Play, SkipForward, Pause, Info, Sparkles, Download, Trophy, Clock, Layers, ExternalLink } from 'lucide-react';
 import toast from 'react-hot-toast';
 
 import YouTube from 'react-youtube';
@@ -253,6 +253,26 @@ export default function CourseView({ courseId, onBack }) {
             return `${base}${thumb.startsWith('/') ? '' : '/'}${thumb}`;
         }
         return `${base}/storage/documents/${thumb}`;
+    };
+
+    const resolveLecturerPhoto = (photo, name, courseName) => {
+        if (photo && (photo.startsWith('http://') || photo.startsWith('https://'))) return photo;
+        const base = (axios.defaults.baseURL || '').replace('/api', '');
+        if (photo && (photo.startsWith('/uploads/') || photo.startsWith('uploads/'))) {
+            return `${base}${photo.startsWith('/') ? '' : '/'}${photo}`;
+        }
+        const n = (name || '').toLowerCase();
+        const c = (courseName || '').toLowerCase();
+        if (n.includes('senanayake') || c.includes('01') || c.includes('maths')) {
+            return `${base}/uploads/academic/eng-senanayake.png`;
+        }
+        if (n.includes('jayasuriya') || c.includes('02') || n.includes('doctor') || c.includes('bio')) {
+            return `${base}/uploads/academic/dr-jayasuriya.png`;
+        }
+        if (n.includes('perera') || c.includes('03') || n.includes('chem')) {
+            return `${base}/uploads/academic/prof-perera.png`;
+        }
+        return `${base}/uploads/academic/eng-senanayake.png`;
     };
 
     // 🔥 Updated UI Layout: Sunrise-themed with contrast for light and dark modes
@@ -749,10 +769,27 @@ export default function CourseView({ courseId, onBack }) {
                                     </span>
                                 )}
                             </div>
-                            <div className="flex items-center gap-2 text-xs sm:text-sm font-bold text-[var(--sr-muted)] flex-wrap">
-                                <span>👨‍🏫 {data?.course?.lecturerName || 'Lecturer'}</span>
-                                {data?.course?.yearTitle && <span>· 🎓 {data.course.yearTitle}</span>}
-                                {data?.course?.intakeName && <span>· 🚀 {data.course.intakeName}</span>}
+                            {/* Lecturer Avatar Profile Row */}
+                            <div className="mt-2.5 flex items-center gap-3">
+                                <div className="w-11 h-11 rounded-full overflow-hidden border-2 border-white dark:border-[#1A2547] shadow-sm ring-2 ring-[#F26B25]/25 bg-gradient-to-br from-[#0B1226] to-[#1A2547] shrink-0 flex items-center justify-center">
+                                    <img
+                                        src={resolveLecturerPhoto(data?.course?.lecturerPhoto, data?.course?.lecturerName, data?.course?.name)}
+                                        alt={data?.course?.lecturerName || 'Lecturer'}
+                                        className="w-full h-full object-cover object-top"
+                                        onError={(e) => { e.currentTarget.style.display = 'none'; }}
+                                    />
+                                </div>
+                                <div className="flex flex-col">
+                                    <div className="flex items-center gap-1.5 text-xs sm:text-sm font-black text-[var(--sr-text)]">
+                                        <span>{data?.course?.lecturerName || 'Eng. S. Senanayake'}</span>
+                                        <CheckCircle2 size={13} className="text-[#1DBDB3] shrink-0" fill="currentColor" />
+                                    </div>
+                                    <span className="text-[11px] font-bold text-[var(--sr-muted)]">
+                                        {data?.course?.lecturerTitle || (data?.course?.id === 8 ? 'Senior Combined Mathematics Specialist' : data?.course?.id === 9 ? 'Consultant Physician & Biology Specialist' : 'Senior Chemistry Lecturer')}
+                                        {data?.course?.intakeName && ` · 🚀 ${data.course.intakeName}`}
+                                        {data?.course?.yearTitle && ` · 🎓 ${data.course.yearTitle}`}
+                                    </span>
+                                </div>
                             </div>
                         </div>
                         {isPaperCourse && (

@@ -1578,10 +1578,12 @@ exports.getStudentClassroom = async (req, res) => {
             if (erpSubjectIds.size > 0) {
                 try {
                     const academicSubs = await prisma.$queryRawUnsafe(`
-                        SELECT s.id, s.name, s.code, s.type, s.intakeId, i.name as intakeName, i.logo as intakeLogo, y.title as yearTitle
+                        SELECT s.id, s.name, s.code, s.type, s.intakeId, i.name as intakeName, i.logo as intakeLogo, y.title as yearTitle,
+                               l.name as lecturerName, l.photo as lecturerPhoto, l.title as lecturerTitle
                         FROM AcademicSubject s
                         JOIN AcademicIntake i ON s.intakeId = i.id
                         LEFT JOIN AcademicYear y ON i.yearId = y.id
+                        LEFT JOIN AcademicLecturer l ON s.lecturerId = l.id
                         WHERE s.id IN (${Array.from(erpSubjectIds).join(',')})
                     `);
                     const academicSubMap = new Map();
@@ -1651,7 +1653,10 @@ exports.getStudentClassroom = async (req, res) => {
                                     code: sub.code || 'ERP',
                                     stream: biz.name || 'Maths',
                                     courseType: sub.type === 'paper' ? 2 : 1,
-                                    studentPaymentType: p.payment_type || 1
+                                    studentPaymentType: p.payment_type || 1,
+                                    lecturerName: sub.lecturerName || 'Eng. S. Senanayake',
+                                    lecturerPhoto: sub.lecturerPhoto || null,
+                                    lecturerTitle: sub.lecturerTitle || null
                                 });
                             }
                         });
@@ -1685,7 +1690,8 @@ exports.getCourseModules = async (req, res) => {
         if (!requestedCourse) {
             try {
                 const rawSubs = await prisma.$queryRawUnsafe(`
-                    SELECT s.*, i.name as intakeName, i.logo as intakeLogo, y.title as yearTitle, l.name as lecturerName
+                    SELECT s.*, i.name as intakeName, i.logo as intakeLogo, y.title as yearTitle,
+                           l.name as lecturerName, l.photo as lecturerPhoto, l.title as lecturerTitle
                     FROM AcademicSubject s
                     JOIN AcademicIntake i ON s.intakeId = i.id
                     LEFT JOIN AcademicYear y ON i.yearId = y.id
@@ -1773,6 +1779,8 @@ exports.getCourseModules = async (req, res) => {
                             name: academicSubject.name,
                             code: academicSubject.code || 'ERP',
                             lecturerName: academicSubject.lecturerName || 'Lecturer',
+                            lecturerPhoto: academicSubject.lecturerPhoto || null,
+                            lecturerTitle: academicSubject.lecturerTitle || null,
                             courseType: academicSubject.type === 'paper' ? 2 : 1,
                             description: academicSubject.description || '',
                             intakeName: academicSubject.intakeName,
