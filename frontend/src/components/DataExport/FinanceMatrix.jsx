@@ -391,16 +391,10 @@ export default function FinanceMatrix({ loggedInUser }) {
                   <td class="${typeBadgeClass}">${escapeHtml(isAdjusted ? 'ADJUSTED' : (isHybrid ? 'MIXED PAY' : stu.type?.toUpperCase() || '-'))}</td>
                   ${subjects.map(sub => {
                       const cellData = activeMonth ? stu.matrixValues?.[activeMonth.id]?.[sub] : null;
-                      if (!cellData || cellData.total === 0) {
-                          return `<td class="td-num-zero">-</td>`;
+                      if (!cellData || !cellData.total || cellData.total === 0) {
+                          return `<td class="td-num-zero">0.00</td>`;
                       } else {
-                          let parts = [];
-                          if (cellData.Full > 0) parts.push(`F: ${cellData.Full.toLocaleString('en-US', { minimumFractionDigits: 2 })}`);
-                          if (cellData.Monthly > 0) parts.push(`M: ${cellData.Monthly.toLocaleString('en-US', { minimumFractionDigits: 2 })}`);
-                          if (cellData.Installment > 0) parts.push(`I: ${cellData.Installment.toLocaleString('en-US', { minimumFractionDigits: 2 })}`);
-                          if (cellData.Upgrade > 0) parts.push(`U: ${cellData.Upgrade.toLocaleString('en-US', { minimumFractionDigits: 2 })}`);
-                          if (cellData.Adjusted > 0) parts.push(`Adj: ${cellData.Adjusted.toLocaleString('en-US', { minimumFractionDigits: 2 })}`);
-                          return `<td class="td-num-paid" style="font-size: 9.5pt;">${parts.join(' | ')}</td>`;
+                          return `<td class="td-num-paid">${Number(cellData.total).toFixed(2)}</td>`;
                       }
                   }).join('')}
                   <td class="td-net-total">${Number(activeMonthRowTotal).toFixed(2)}</td>
@@ -662,17 +656,8 @@ export default function FinanceMatrix({ loggedInUser }) {
                   <td class="${typeBadgeClass}">${escapeHtml(isHybrid ? 'Hybrid (Mixed)' : (stu.type || '-'))}</td>
                   ${months.map(m => subjects.map(sub => {
                       const cellData = stu.matrixValues?.[m.id]?.[sub];
-                      if (!cellData || cellData.total === 0) {
+                      if (!cellData || !cellData.total || cellData.total === 0) {
                           return `<td class="td-num-zero">0.00</td>`;
-                      } else if (cellData.Adjusted > 0) {
-                          return `<td class="td-num-paid" style="color: #D97706; font-weight: bold;">Adj:${Number(cellData.Adjusted).toFixed(0)}</td>`;
-                      } else if (isHybrid || stu.type === 'Upgrade') {
-                          let parts = [];
-                          if (cellData.Full > 0) parts.push(`Full:${cellData.Full.toFixed(0)}`);
-                          if (cellData.Monthly > 0) parts.push(`Mon:${cellData.Monthly.toFixed(0)}`);
-                          if (cellData.Installment > 0) parts.push(`Inst:${cellData.Installment.toFixed(0)}`);
-                          if (cellData.Upgrade > 0) parts.push(`Upg:${cellData.Upgrade.toFixed(0)}`);
-                          return `<td class="td-num-paid" style="font-size: 9.5pt;">${parts.join(' | ')}</td>`;
                       } else {
                           return `<td class="td-num-paid">${Number(cellData.total).toFixed(2)}</td>`;
                       }

@@ -221,6 +221,9 @@ export default function AfterSeminarContactSidebar({ activeMode, selectedLead, s
       // 🔥 UPDATE: Page 1 nam replace karanawa, naththam parana ekata ekathu karanawa (Append) 🔥
       if (fetchPage === 1) {
           setLeads(fetchedLeads);
+          if (!selectedLead && fetchedLeads.length > 0) {
+              setSelectedLead(fetchedLeads[0]);
+          }
       } else {
           setLeads(prev => {
               const existingIds = new Set(prev.map(l => l.id));

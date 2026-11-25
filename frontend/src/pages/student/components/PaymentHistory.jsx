@@ -157,7 +157,7 @@ export default function PaymentHistory({ isActive = true }) {
         if (!slips || slips.length === 0) return toast.error("No slips to view.");
 
         const isLocalhost = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
-        const baseUrl = isLocalhost ? 'http://localhost:5000' : 'https://imacampus.online';
+        const baseUrl = isLocalhost ? 'http://localhost:5000' : 'https://sm48pro.lk';
 
         const slipsHtml = slips.map((imgStr, index) => {
             const fileUrl = `${baseUrl}/api/storage/documents/${imgStr}`;

@@ -227,12 +227,12 @@ export default function FastTrackLandingPage() {
                   Corporate Communication
                 </div>
                 <div className="text-white font-bold text-sm truncate">
-                  <a href="mailto:info@imacampus.online" className="hover:text-amber-400 transition">
-                    info@imacampus.online
+                  <a href="mailto:info@sm48pro.lk" className="hover:text-amber-400 transition">
+                    info@sm48pro.lk
                   </a>
                 </div>
                 <div className="text-[11px] text-slate-400 mt-1">
-                  Domain: fasttrack.imacampus.online
+                  Domain: fasttrack.sm48pro.lk
                 </div>
               </div>
             </div>
@@ -448,12 +448,12 @@ export default function FastTrackLandingPage() {
                   <div>
                     <div className="text-xs font-semibold text-slate-400">Official Electronic Mail</div>
                     <div className="text-white font-bold text-sm sm:text-base">
-                      <a href="mailto:info@imacampus.online" className="hover:text-amber-400 transition">
-                        info@imacampus.online
+                      <a href="mailto:info@sm48pro.lk" className="hover:text-amber-400 transition">
+                        info@sm48pro.lk
                       </a>
                     </div>
                     <div className="text-slate-400 text-xs">
-                      Official Portal: fasttrack.imacampus.online
+                      Official Portal: fasttrack.sm48pro.lk
                     </div>
                   </div>
                 </div>
@@ -561,7 +561,7 @@ export default function FastTrackLandingPage() {
                 <p><strong className="text-slate-300">Registered Office:</strong> No. 346/A, Robert Gunawardane Mawatha, Malabe, 10115, Sri Lanka</p>
                 <p><strong className="text-slate-300">TIN:</strong> 228744492</p>
                 <p><strong className="text-slate-300">Official Mobile:</strong> +94 76 784 5326 / 071 220 9030</p>
-                <p><strong className="text-slate-300">Email:</strong> info@imacampus.online</p>
+                <p><strong className="text-slate-300">Email:</strong> info@sm48pro.lk</p>
               </div>
             </div>
 
@@ -584,7 +584,7 @@ export default function FastTrackLandingPage() {
                   </a>
                 </li>
                 <li>
-                  <a href="https://imacampus.online" className="hover:text-amber-400 transition inline-flex items-center gap-1">
+                  <a href="https://sm48pro.lk" className="hover:text-amber-400 transition inline-flex items-center gap-1">
                     IMA Campus Main Portal <ExternalLink size={11} />
                   </a>
                 </li>
@@ -608,7 +608,7 @@ export default function FastTrackLandingPage() {
             </p>
             <p className="flex items-center gap-2">
               <ShieldCheck size={14} className="text-emerald-400" />
-              <span>Official Web Domain: <strong>fasttrack.imacampus.online</strong></span>
+              <span>Official Web Domain: <strong>fasttrack.sm48pro.lk</strong></span>
             </p>
           </div>
         </div>
@@ -636,7 +636,7 @@ export default function FastTrackLandingPage() {
                 </p>
                 <div className="space-y-3 leading-relaxed">
                   <p>
-                    <strong>IMA FAST TRACK (PVT) LTD</strong> ("the Company", "we", "our", or "us"), located at No. 346/A, Robert Gunawardane Mawatha, Malabe, 10115, Sri Lanka, operates the web portal <code>fasttrack.imacampus.online</code>. This policy defines how we safeguard user data collected through our accelerated academic services.
+                    <strong>IMA FAST TRACK (PVT) LTD</strong> ("the Company", "we", "our", or "us"), located at No. 346/A, Robert Gunawardane Mawatha, Malabe, 10115, Sri Lanka, operates the web portal <code>fasttrack.sm48pro.lk</code>. This policy defines how we safeguard user data collected through our accelerated academic services.
                   </p>
                   <h4 className="font-bold text-white text-sm">1. Collection of Data</h4>
                   <p>
@@ -654,7 +654,7 @@ export default function FastTrackLandingPage() {
                     <br />
                     No. 346/A, Robert Gunawardane Mawatha, Malabe, 10115, Sri Lanka.
                     <br />
-                    Telephone: +94 76 784 5326 | Hotline: 071 220 9030 | Email: info@imacampus.online
+                    Telephone: +94 76 784 5326 | Hotline: 071 220 9030 | Email: info@sm48pro.lk
                   </p>
                 </div>
               </div>
@@ -669,7 +669,7 @@ export default function FastTrackLandingPage() {
                 </p>
                 <div className="space-y-3 leading-relaxed">
                   <p>
-                    By enrolling in any program or utilizing <code>fasttrack.imacampus.online</code>, you agree to these legal conditions under the laws of Sri Lanka.
+                    By enrolling in any program or utilizing <code>fasttrack.sm48pro.lk</code>, you agree to these legal conditions under the laws of Sri Lanka.
                   </p>
                   <h4 className="font-bold text-white text-sm">1. Course Deliverables & Proprietary Models</h4>
                   <p>

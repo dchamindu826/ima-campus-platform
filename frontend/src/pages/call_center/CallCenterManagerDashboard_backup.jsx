@@ -273,7 +273,7 @@ export default function CallCenterManagerDashboard() {
 
   const getImageUrl = (imageName) => {
     if (!imageName || imageName === 'default.png' || imageName === 'null') return '/logo.png';
-    return `${axios.defaults.baseURL ? axios.defaults.baseURL.replace('/api', '') : 'https://imacampus.online'}/storage/icons/${imageName}`;
+    return `${axios.defaults.baseURL ? axios.defaults.baseURL.replace('/api', '') : 'https://sm48pro.lk'}/storage/icons/${imageName}`;
   };
 
   const getSidebarLinkClass = (tabName) => {

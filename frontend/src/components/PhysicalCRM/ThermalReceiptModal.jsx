@@ -94,7 +94,7 @@ export default function ThermalReceiptModal({
               </div>
               <div className="text-sm font-black tracking-wider uppercase">IMA CAMPUS</div>
               <div className="text-[10px] font-bold text-neutral-800">Higher Education Center</div>
-              <div className="text-[9px] text-neutral-600 font-medium">Hotline: 0716909030 | www.imacampus.online</div>
+              <div className="text-[9px] text-neutral-600 font-medium">Hotline: 0716909030 | www.sm48pro.lk</div>
               <div className="text-[11px] font-extrabold mt-1.5 uppercase border-y border-black py-0.5">{isExpense ? 'OFFICIAL EXPENSE VOUCHER' : 'OFFICIAL PAYMENT RECEIPT'}</div>
             </div>
 

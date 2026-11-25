@@ -28,7 +28,7 @@ if (isGhostMode && ghostToken) {
 const getSecureImageUrl = (url) => {
     if (!url) return '';
     // Replace the insecure IP address with your secure domain
-    return url.replace('http://72.62.249.211:5000', 'https://imacampus.online');
+    return url.replace('http://72.62.249.211:5000', 'https://sm48pro.lk');
 };
 
 const StudentDashboard = () => {

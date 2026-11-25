@@ -13,22 +13,16 @@ export function getCanonicalPhone(phone) {
 
 export function getAvatarForPhone(phone) {
     const core = getCanonicalPhone(phone);
-    if (!core) return { dpCode: '01.jpg', imagePath: 'chat_dps/01.jpg' };
-    let hash = 0;
-    for (let i = 0; i < core.length; i++) {
-        hash = (hash * 31 + core.charCodeAt(i)) >>> 0;
-    }
-    const num = (hash % 20) + 1;
-    const dpCode = `${String(num).padStart(2, '0')}.jpg`;
+    if (!core) return { dpCode: null, imagePath: null };
     return {
-        dpCode,
-        imagePath: `chat_dps/${dpCode}`
+        dpCode: null,
+        imagePath: null
     };
 }
 
 export function resolveAvatarUrl(avatarOrImage, phone, backendBaseUrl = '') {
     let candidate = null;
-    const isGood = (v) => v && v !== 'default.png' && v !== 'null' && v !== 'undefined' && String(v).trim() !== '';
+    const isGood = (v) => v && v !== 'default.png' && v !== 'null' && v !== 'undefined' && String(v).trim() !== '' && !String(v).includes('chat_dps');
 
     if (Array.isArray(avatarOrImage)) {
         for (const item of avatarOrImage) {
@@ -41,11 +35,17 @@ export function resolveAvatarUrl(avatarOrImage, phone, backendBaseUrl = '') {
         candidate = avatarOrImage;
     }
 
-    const raw = candidate || (phone ? getAvatarForPhone(phone).imagePath : 'chat_dps/01.jpg');
-    if (!raw) return '';
-    if (raw.startsWith('http')) return raw;
+    if (!candidate) return null; // Returns null so clean Bento initials avatar badge renders without 404 flickering!
+
+    const raw = String(candidate).trim();
+    if (raw.startsWith('http://') || raw.startsWith('https://')) return raw;
+    if (raw.startsWith('data:image/')) return raw;
+
     const effectiveBase = backendBaseUrl || api?.defaults?.baseURL || '';
     const base = effectiveBase.replace(/\/api\/?$/, '');
+
     if (raw.startsWith('/')) return `${base}${raw}`;
-    return `${base}/storage/images/${raw}`;
+    if (raw.startsWith('uploads/')) return `${base}/${raw}`;
+    if (raw.startsWith('storage/')) return `${base}/${raw}`;
+    return `${base}/uploads/avatars/${raw}`;
 }

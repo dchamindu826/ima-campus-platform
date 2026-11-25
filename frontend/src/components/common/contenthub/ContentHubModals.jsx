@@ -398,7 +398,7 @@ export default function ContentHubModals({ state, actions }) {
             let url = api.defaults.baseURL || 'http://localhost:5000/api';
             return url.endsWith('/') ? url.slice(0, -1) : url;
         }
-        return 'https://imacampus.online/api';
+        return 'https://sm48pro.lk/api';
     };
 
     const normalizeFolderTitle = (title) => {
@@ -2509,7 +2509,7 @@ export default function ContentHubModals({ state, actions }) {
                                                                         <div className="mt-3 flex items-center gap-4">
                                                                             {tuteItem.cover ? (
                                                                                 <img 
-                                                                                    src={api.defaults.baseURL ? `${api.defaults.baseURL.replace('/api', '')}/storage/documents/${tuteItem.cover}` : `https://imacampus.online/storage/documents/${tuteItem.cover}`} 
+                                                                                    src={api.defaults.baseURL ? `${api.defaults.baseURL.replace('/api', '')}/storage/documents/${tuteItem.cover}` : `https://sm48pro.lk/storage/documents/${tuteItem.cover}`} 
                                                                                     onError={(e) => {
                                                                                         if (e.target.src.includes('/storage/documents/')) {
                                                                                             e.target.src = e.target.src.replace('/storage/documents/', '/storage/images/');

@@ -42,6 +42,7 @@ export default function CoordinatorDashboard({ loggedInUser }) {
 
   const [selectedLead, setSelectedLead] = useState(null);
   const [redirectLead, setRedirectLead] = useState(null);
+  const [showRightPanel, setShowRightPanel] = useState(true);
   
   const handleRedirectToCampaign = (lead) => {
     setRedirectLead(lead);
@@ -82,9 +83,9 @@ export default function CoordinatorDashboard({ loggedInUser }) {
         }
       });
       setBusinesses(uniqueBiz);
-      
-      // 🔥 FIX: Auto-select eka ain kala. Dan user ma business eka select karanna ona 🔥
-
+      if (!selectedBusiness && uniqueBiz.length > 0) {
+        setSelectedBusiness(String(uniqueBiz[0].id));
+      }
     } catch (err) { console.error("Error fetching dropdown data:", err); }
   };
 
@@ -137,17 +138,15 @@ export default function CoordinatorDashboard({ loggedInUser }) {
   }, [businesses, isAdmin, user]);
 
   useEffect(() => {
-    if (!isAdmin) {
-      if (displayBusinesses.length > 0) {
-        const isValid = displayBusinesses.some(b => String(b.id) === String(selectedBusiness));
-        if (!selectedBusiness || !isValid) {
-          setSelectedBusiness(String(displayBusinesses[0].id));
-        }
-      } else if (selectedBusiness !== '') {
-        setSelectedBusiness('');
+    if (displayBusinesses.length > 0) {
+      const isValid = displayBusinesses.some(b => String(b.id) === String(selectedBusiness));
+      if (!selectedBusiness || !isValid) {
+        setSelectedBusiness(String(displayBusinesses[0].id));
       }
+    } else if (selectedBusiness !== '') {
+      setSelectedBusiness('');
     }
-  }, [displayBusinesses, isAdmin, selectedBusiness, setSelectedBusiness]);
+  }, [displayBusinesses, selectedBusiness, setSelectedBusiness]);
 
   const displayBatches = selectedBusiness 
     ? batches.filter(b => b.businessId === parseInt(selectedBusiness))
@@ -158,40 +157,40 @@ export default function CoordinatorDashboard({ loggedInUser }) {
   const isCrm = activeMode === 'CRM';
 
   return (
-    <div className="h-full flex flex-col gap-4 animate-fade-in-up text-slate-300">
+    <div className={`flex flex-col text-slate-800 dark:text-slate-300 ${isCrm ? 'h-[calc(100vh-125px)] max-h-[calc(100vh-125px)] overflow-hidden gap-2.5' : 'h-full gap-4 animate-fade-in-up'}`}>
       
       {true && (
-        <div className="flex flex-wrap lg:flex-nowrap items-center justify-between gap-2 bg-slate-900/60 backdrop-blur-xl p-2 px-3 rounded-2xl border border-white/10 shadow-xl shrink-0 relative z-50">
+        <div className="flex flex-wrap lg:flex-nowrap items-center justify-between gap-2 bg-white/80 dark:bg-slate-900/60 backdrop-blur-xl p-2 px-3 rounded-2xl border border-slate-200 dark:border-white/10 shadow-xl shrink-0 relative z-50 transition-colors">
         
         {/* Left Side: Branding + WA Badge + Action Buttons */}
         <div className="flex flex-wrap items-center gap-1.5 min-w-0">
           <div className="flex items-center gap-2 mr-0.5 shrink-0">
             <div className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 shadow-sm ${
-              isCrm ? 'bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 shadow-emerald-500/20' : 'bg-blue-500/15 border border-blue-500/30 text-blue-400 shadow-blue-500/20'
+              isCrm ? 'bg-emerald-500/15 border border-emerald-500/30 text-emerald-600 dark:text-emerald-400 shadow-emerald-500/20' : 'bg-blue-500/15 border border-blue-500/30 text-blue-600 dark:text-blue-400 shadow-blue-500/20'
             }`}>
               {isCrm ? <FaWhatsapp size={17} /> : <FaChartBar size={17} />}
             </div>
-            <span className="text-xs sm:text-sm font-black tracking-wider text-white uppercase whitespace-nowrap">
+            <span className="text-xs sm:text-sm font-black tracking-wider text-slate-900 dark:text-white uppercase whitespace-nowrap">
               {isCrm ? 'FREE SEMINAR CRM' : activeMode === 'STATS' ? 'FREE SEM CAMPAIGN STATS' : 'COORDINATOR DASHBOARD'}
             </span>
           </div>
 
           {selectedBusiness && selectedBusiness !== 'ALL' && (
             <>
-              <div className="w-px h-4 bg-white/10 hidden sm:block"></div>
+              <div className="w-px h-4 bg-slate-200 dark:bg-white/10 hidden sm:block"></div>
               <WhatsAppBusinessNumberBadge businessId={selectedBusiness} campaignType="FREE_SEMINAR" />
             </>
           )}
 
-          <div className="w-px h-5 bg-white/10 mx-0.5 hidden md:block"></div>
+          <div className="w-px h-5 bg-slate-200 dark:bg-white/10 mx-0.5 hidden md:block"></div>
 
           {(isAdmin || isManager) && activeMode === 'CRM' && (
             <button 
               type="button"
               onClick={() => setActiveMode('OVERVIEW')}
-              className="h-9 px-2.5 bg-slate-800/80 hover:bg-slate-700/80 text-white rounded-xl text-xs font-bold transition-all border border-white/10 hover:border-white/20 flex items-center gap-1.5 shadow-sm select-none"
+              className="h-9 px-2.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800/80 dark:hover:bg-slate-700/80 text-slate-800 dark:text-white rounded-xl text-xs font-bold transition-all border border-slate-200 dark:border-white/10 hover:border-slate-300 dark:hover:border-white/20 flex items-center gap-1.5 shadow-sm select-none cursor-pointer"
             >
-              <LayoutDashboard size={13} className="text-blue-400" /> ADMIN DASHBOARD
+              <LayoutDashboard size={13} className="text-blue-600 dark:text-blue-400" /> ADMIN DASHBOARD
             </button>
           )} 
 
@@ -201,27 +200,27 @@ export default function CoordinatorDashboard({ loggedInUser }) {
 
         {/* Right Side: Filters Group */}
         <div className="flex items-center gap-1.5 shrink-0 ml-auto relative">
-          <div className="h-9 inline-flex items-center gap-1 bg-black/40 border border-white/10 rounded-xl px-2 shadow-inner">
+          <div className="h-9 inline-flex items-center gap-1 bg-slate-100 dark:bg-black/40 border border-slate-200 dark:border-white/10 rounded-xl px-2 shadow-inner">
             <FaFilter className="text-slate-400 shrink-0" size={10} />
             
             <select 
               value={selectedBusiness}
               onChange={(e) => { setSelectedBusiness(e.target.value); setSelectedBatch(''); }}
-              className="bg-transparent text-slate-200 text-xs font-bold outline-none cursor-pointer hover:text-white border-0 py-1 max-w-[130px] sm:max-w-[150px] truncate"
+              className="bg-transparent text-slate-800 dark:text-slate-200 text-xs font-bold outline-none cursor-pointer hover:text-emerald-600 dark:hover:text-white border-0 py-1 max-w-[130px] sm:max-w-[150px] truncate"
             >
-              {displayBusinesses.length > 1 && <option value="" className="bg-slate-900">Select Business (All)</option>}
-              {displayBusinesses.map(biz => <option key={biz.id} value={biz.id} className="bg-slate-900">{biz.name}</option>)}
+              {displayBusinesses.length > 1 && <option value="" className="bg-white text-slate-900 dark:bg-slate-900 dark:text-slate-200">Select Business (All)</option>}
+              {displayBusinesses.map(biz => <option key={biz.id} value={biz.id} className="bg-white text-slate-900 dark:bg-slate-900 dark:text-slate-200">{biz.name}</option>)}
             </select>
 
-            <div className="w-px h-3.5 bg-white/10"></div>
+            <div className="w-px h-3.5 bg-slate-200 dark:bg-white/10"></div>
 
             <select 
               value={selectedBatch}
               onChange={(e) => setSelectedBatch(e.target.value)}
-              className="bg-transparent text-slate-200 text-xs font-bold outline-none cursor-pointer hover:text-white border-0 py-1 max-w-[125px] sm:max-w-[145px] truncate"
+              className="bg-transparent text-slate-800 dark:text-slate-200 text-xs font-bold outline-none cursor-pointer hover:text-emerald-600 dark:hover:text-white border-0 py-1 max-w-[125px] sm:max-w-[145px] truncate"
             >
-              <option value="" className="bg-slate-900">Select Batch (All)</option>
-              {displayBatches.map(b => <option key={b.id} value={b.id} className="bg-slate-900">{b.name}</option>)}
+              <option value="" className="bg-white text-slate-900 dark:bg-slate-900 dark:text-slate-200">Select Batch (All)</option>
+              {displayBatches.map(b => <option key={b.id} value={b.id} className="bg-white text-slate-900 dark:bg-slate-900 dark:text-slate-200">{b.name}</option>)}
             </select>
           </div>
         </div>
@@ -249,33 +248,47 @@ export default function CoordinatorDashboard({ loggedInUser }) {
             )}
         </div>
       ) : activeMode === 'CRM' ? (
-        <div className="flex-1 flex gap-4 h-[calc(100%-6rem)] overflow-hidden">
+        <div className="flex-1 min-h-0 flex gap-3 overflow-hidden">
           <ContactSidebar 
             activeMode={activeMode} 
             selectedLead={selectedLead} 
-            setSelectedLead={setSelectedLead}
+            setSelectedLead={(lead) => {
+              setSelectedLead(lead);
+              if (lead) setShowRightPanel(true);
+            }}
             filters={{ selectedBusiness, selectedBatch }}
             onRedirectToCampaign={handleRedirectToCampaign}
           />
 
           {selectedLead ? (
             <>
-              <ChatArea selectedLead={selectedLead} businessId={selectedBusiness} />
-              <RightSidePanel 
+              <ChatArea 
                 selectedLead={selectedLead} 
-                activeMode={activeMode} 
-                selectedBusiness={selectedBusiness} 
-                availableBatches={displayBatches}
-                onBatchAssigned={(leadId, batchId) => {
-                  setSelectedLead(prev => prev && prev.id === leadId ? { ...prev, batchId } : prev);
-                }}
+                businessId={selectedBusiness} 
+                onClose={() => setSelectedLead(null)}
+                showRightPanel={showRightPanel}
+                setShowRightPanel={setShowRightPanel}
               />
+              {showRightPanel && (
+                <RightSidePanel 
+                  selectedLead={selectedLead} 
+                  activeMode={activeMode} 
+                  selectedBusiness={selectedBusiness} 
+                  availableBatches={displayBatches}
+                  onClose={() => setShowRightPanel(false)}
+                  onBatchAssigned={(leadId, batchId) => {
+                    setSelectedLead(prev => prev && prev.id === leadId ? { ...prev, batchId } : prev);
+                  }}
+                />
+              )}
             </>
           ) : (
-            <div className="flex-1 bg-[#23303f] rounded-2xl flex flex-col items-center justify-center text-slate-500 shadow-xl border border-white/5">
-              <FaWhatsapp className="text-6xl text-slate-600 mb-4 opacity-50" />
-              <h2 className="text-xl font-semibold text-slate-300">Select a lead to start</h2>
-              <p className="text-sm mt-1">Choose a contact from the left panel</p>
+            <div className="flex-1 bg-slate-900/60 backdrop-blur-xl rounded-2xl flex flex-col items-center justify-center text-slate-400 border border-white/10 shadow-xl">
+              <div className="w-16 h-16 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400 mb-3 shadow-lg shadow-emerald-500/10">
+                <FaWhatsapp className="text-4xl" />
+              </div>
+              <h2 className="text-base font-bold text-white">Select a lead to start</h2>
+              <p className="text-xs text-slate-400 mt-0.5">Choose a contact from the left panel</p>
             </div>
           )}
         </div>

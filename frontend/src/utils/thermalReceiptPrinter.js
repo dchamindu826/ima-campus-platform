@@ -17,7 +17,7 @@ export function generateThermalReceiptHtml(data = {}) {
   const {
     instituteName = 'IMA CAMPUS',
     instituteTagline = 'Higher Education Center',
-    instituteContact = 'Hotline: 0716909030 | www.imacampus.online',
+    instituteContact = 'Hotline: 0716909030 | www.sm48pro.lk',
     receiptNo = `REC-${Date.now().toString().slice(-6)}`,
     date = new Date(),
     cashierName = 'Cashier / Staff',

@@ -47,7 +47,7 @@ export default function CourseView({ courseId, onBack }) {
 
     // API Base URL for images
     const getBaseUrl = () => {
-        let url = axios.defaults.baseURL || 'https://imacampus.online/api';
+        let url = axios.defaults.baseURL || 'https://sm48pro.lk/api';
         return url.endsWith('/') ? url.slice(0, -1) : url;
     };
 

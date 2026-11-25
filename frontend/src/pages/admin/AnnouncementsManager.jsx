@@ -126,7 +126,7 @@ export default function AnnouncementsManager({ loggedInUser }) {
             let url = api.defaults.baseURL || 'http://localhost:5000/api';
             return url.replace('/api', '');
         }
-        return 'https://imacampus.online';
+        return 'https://sm48pro.lk';
     };
 
     const getPostImageUrl = (imageName) => (!imageName || imageName === 'default.png') ? null : `${getBaseUrl()}/storage/posts/${imageName}`;

@@ -161,7 +161,7 @@ export default function PosOrderCard({ order, onRefresh }) {
                             {order.items?.map((item, idx) => (
                                 <div key={idx} className={`flex items-center gap-2 p-2 rounded-lg border pr-4 transition-colors ${item.isDuplicate ? 'bg-rose-100/90 dark:bg-rose-950/50 border-rose-400 dark:border-rose-500/50 text-rose-700 dark:text-rose-300' : 'bg-gray-50 dark:bg-brand-darkBg border-gray-200 dark:border-brand-darkBorder'}`}>
                                     {item.tuteImage ? (
-                                        <img src={`https://imacampus.online/storage/tutes/${item.tuteImage}`} className="w-8 h-8 rounded object-cover border border-gray-200 dark:border-white/10" alt="tute" />
+                                        <img src={`https://sm48pro.lk/storage/tutes/${item.tuteImage}`} className="w-8 h-8 rounded object-cover border border-gray-200 dark:border-white/10" alt="tute" />
                                     ) : (
                                         <div className="w-8 h-8 rounded bg-gray-200 dark:bg-white/5 flex items-center justify-center text-gray-400 dark:text-slate-500 transition-colors"><ImageIcon size={14}/></div>
                                     )}

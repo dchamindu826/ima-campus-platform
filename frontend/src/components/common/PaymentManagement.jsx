@@ -687,7 +687,7 @@ export default function PaymentManagement({ loggedInUser }) {
         if (!slips || slips.length === 0) return toast.error("No slips to view.");
 
         const isLocalhost = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
-        const backendBaseUrl = isLocalhost ? 'http://localhost:5000' : 'https://imacampus.online';
+        const backendBaseUrl = isLocalhost ? 'http://localhost:5000' : 'https://sm48pro.lk';
 
         const slipsHtml = slips.map((imgStr, index) => {
             const fileUrl = `${backendBaseUrl}/api/storage/documents/${imgStr}`;
@@ -951,7 +951,7 @@ export default function PaymentManagement({ loggedInUser }) {
                     <div className="flex gap-3 overflow-x-auto pb-2 custom-scrollbar">
                         {pay.slips && pay.slips.length > 0 ? pay.slips.map((imgStr, i) => {
                             const isLocalhost = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
-                            const backendBaseUrl = isLocalhost ? 'http://localhost:5000' : 'https://imacampus.online';
+                            const backendBaseUrl = isLocalhost ? 'http://localhost:5000' : 'https://sm48pro.lk';
                             const fileUrl = `${backendBaseUrl}/api/storage/documents/${imgStr}`;
                             const isPdf = imgStr.toLowerCase().endsWith('.pdf');
 

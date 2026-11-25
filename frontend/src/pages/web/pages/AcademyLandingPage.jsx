@@ -219,12 +219,12 @@ export default function AcademyLandingPage() {
                   Corporate Communication
                 </div>
                 <div className="text-white font-bold text-sm truncate">
-                  <a href="mailto:info@imacampus.online" className="hover:text-red-400 transition">
-                    info@imacampus.online
+                  <a href="mailto:info@sm48pro.lk" className="hover:text-red-400 transition">
+                    info@sm48pro.lk
                   </a>
                 </div>
                 <div className="text-[11px] text-slate-400 mt-1">
-                  Domain: academy.imacampus.online
+                  Domain: academy.sm48pro.lk
                 </div>
               </div>
             </div>
@@ -442,12 +442,12 @@ export default function AcademyLandingPage() {
                   <div>
                     <div className="text-xs font-semibold text-slate-400">Official Electronic Mail</div>
                     <div className="text-white font-bold text-sm sm:text-base">
-                      <a href="mailto:info@imacampus.online" className="hover:text-red-400 transition">
-                        info@imacampus.online
+                      <a href="mailto:info@sm48pro.lk" className="hover:text-red-400 transition">
+                        info@sm48pro.lk
                       </a>
                     </div>
                     <div className="text-slate-400 text-xs">
-                      Official Portal: academy.imacampus.online
+                      Official Portal: academy.sm48pro.lk
                     </div>
                   </div>
                 </div>
@@ -554,7 +554,7 @@ export default function AcademyLandingPage() {
               <div className="text-slate-400 space-y-1">
                 <p><strong className="text-slate-300">Registered Office:</strong> No. 346/A, Robert Gunawardane Mawatha, Malabe, 10115, Sri Lanka</p>
                 <p><strong className="text-slate-300">Enterprise Tel:</strong> +94 11 217 7872 / 011 251 1172</p>
-                <p><strong className="text-slate-300">Email:</strong> info@imacampus.online</p>
+                <p><strong className="text-slate-300">Email:</strong> info@sm48pro.lk</p>
               </div>
             </div>
 
@@ -577,7 +577,7 @@ export default function AcademyLandingPage() {
                   </a>
                 </li>
                 <li>
-                  <a href="https://imacampus.online" className="hover:text-red-400 transition inline-flex items-center gap-1">
+                  <a href="https://sm48pro.lk" className="hover:text-red-400 transition inline-flex items-center gap-1">
                     IMA Campus Network <ExternalLink size={11} />
                   </a>
                 </li>
@@ -601,7 +601,7 @@ export default function AcademyLandingPage() {
             </p>
             <p className="flex items-center gap-2">
               <ShieldCheck size={14} className="text-emerald-400" />
-              <span>Official Web Domain: <strong>academy.imacampus.online</strong></span>
+              <span>Official Web Domain: <strong>academy.sm48pro.lk</strong></span>
             </p>
           </div>
         </div>
@@ -629,7 +629,7 @@ export default function AcademyLandingPage() {
                 </p>
                 <div className="space-y-3 leading-relaxed">
                   <p>
-                    <strong>IDDAMALGODA MEDIA ACADEMY (PVT) LTD</strong> ("the Company", "we", "our", or "us"), located at No. 346/A, Robert Gunawardane Mawatha, Malabe, 10115, Sri Lanka, operates the website <code>academy.imacampus.online</code>. This page informs you of our policies regarding the collection, use, and disclosure of personal data when you interact with our educational services.
+                    <strong>IDDAMALGODA MEDIA ACADEMY (PVT) LTD</strong> ("the Company", "we", "our", or "us"), located at No. 346/A, Robert Gunawardane Mawatha, Malabe, 10115, Sri Lanka, operates the website <code>academy.sm48pro.lk</code>. This page informs you of our policies regarding the collection, use, and disclosure of personal data when you interact with our educational services.
                   </p>
                   <h4 className="font-bold text-white text-sm">1. Information Collection and Use</h4>
                   <p>
@@ -647,7 +647,7 @@ export default function AcademyLandingPage() {
                     <br />
                     No. 346/A, Robert Gunawardane Mawatha, Malabe, 10115, Sri Lanka.
                     <br />
-                    Telephone: +94 11 217 7872 | Email: info@imacampus.online
+                    Telephone: +94 11 217 7872 | Email: info@sm48pro.lk
                   </p>
                 </div>
               </div>
@@ -662,7 +662,7 @@ export default function AcademyLandingPage() {
                 </p>
                 <div className="space-y-3 leading-relaxed">
                   <p>
-                    By accessing or utilizing the digital portals of <strong>IDDAMALGODA MEDIA ACADEMY (PVT) LTD</strong> (including <code>academy.imacampus.online</code>), you acknowledge and agree to comply with all applicable laws of the Democratic Socialist Republic of Sri Lanka and these terms.
+                    By accessing or utilizing the digital portals of <strong>IDDAMALGODA MEDIA ACADEMY (PVT) LTD</strong> (including <code>academy.sm48pro.lk</code>), you acknowledge and agree to comply with all applicable laws of the Democratic Socialist Republic of Sri Lanka and these terms.
                   </p>
                   <h4 className="font-bold text-white text-sm">1. Course Deliverables & Intellectual Property</h4>
                   <p>

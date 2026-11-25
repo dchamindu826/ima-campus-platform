@@ -323,7 +323,7 @@ export default function ContentHub() {
           let url = api.defaults.baseURL || 'http://localhost:5000/api';
           return url.replace('/api', '');
       }
-      return 'https://imacampus.online';
+      return 'https://sm48pro.lk';
   };
 
   const getImageUrl = (imageName) => (!imageName || imageName === 'default.png' || imageName === 'null') ? '/logo.png' : `${getBaseUrl()}/storage/icons/${imageName}`;

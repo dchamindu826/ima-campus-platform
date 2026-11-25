@@ -34,7 +34,7 @@ export default function ProfileSettings() {
     // මෙතනින් Localhost ද Live ද කියලා Auto අඳුරගන්නවා
     const BACKEND_URL = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
     ? 'http://localhost:5000' 
-    : 'https://imacampus.online/api'; // 🔥 මෙන්න මෙතනට /api කෑල්ල දැම්මා!
+    : 'https://sm48pro.lk/api'; // 🔥 මෙන්න මෙතනට /api කෑල්ල දැම්මා!
     
     
 

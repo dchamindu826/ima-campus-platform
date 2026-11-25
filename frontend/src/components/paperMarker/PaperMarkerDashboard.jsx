@@ -56,7 +56,7 @@ export default function PaperMarkerDashboard({ loggedInUser, activeTab: initialT
         return url.replace('/api', '');
       }
     }
-    return 'https://imacampus.online';
+    return 'https://sm48pro.lk';
   };
 
   const getImageUrl = (imageName) => {

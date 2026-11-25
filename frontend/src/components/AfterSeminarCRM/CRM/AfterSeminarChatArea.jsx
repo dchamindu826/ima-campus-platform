@@ -40,7 +40,7 @@ const singlishOverrides = {
     'nam': 'නම්', 'kyla': 'කියලා', 'kiyala': 'කියලා'
 };
 
-const BACKEND_URL = axios.defaults.baseURL ? axios.defaults.baseURL.replace('/api', '') : 'https://imacampus.online'; 
+const BACKEND_URL = axios.defaults.baseURL ? axios.defaults.baseURL.replace('/api', '') : 'https://sm48pro.lk'; 
 
 const formatDateLabel = (dateString) => {
     const msgDate = new Date(dateString);

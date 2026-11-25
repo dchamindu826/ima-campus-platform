@@ -29,13 +29,20 @@ app.use('/api/courier-proxy', createProxyMiddleware({
 }));
 
 // ================= FIREBASE INITIALIZATION =================
-// Firebase Console eken gaththa Service Account JSON file eka
-// backend folder eke 'serviceAccountKey.json' kiyala save karala thiyenna ona.
-const serviceAccount = require("./serviceAccountKey.json");
-
-admin.initializeApp({
-    credential: admin.credential.cert(serviceAccount)
-});
+const keyPath = path.join(__dirname, "serviceAccountKey.json");
+if (require('fs').existsSync(keyPath)) {
+    try {
+        const serviceAccount = require(keyPath);
+        admin.initializeApp({
+            credential: admin.credential.cert(serviceAccount)
+        });
+        console.log("Firebase Admin initialized successfully");
+    } catch (err) {
+        console.warn("Firebase Admin failed to initialize:", err.message);
+    }
+} else {
+    console.warn("serviceAccountKey.json not found, Firebase push notifications disabled");
+}
 
 // ================= MIDDLEWARES =================
 

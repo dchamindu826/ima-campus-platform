@@ -18,25 +18,14 @@ export default defineConfig({
     },
   },
   preview: {
-    allowedHosts: [
-      'test.imacampus.online',
-      'www.imacampus.online',
-      'imacampus.online',
-      'academy.imacampus.online',
-      'fasttrack.imacampus.online'
-    ]
+    port: 3000,
+    host: '127.0.0.1',
+    allowedHosts: true,
   },
   server: {
     host: '0.0.0.0', 
     port: 5173,
     strictPort: true, 
-    allowedHosts: [
-      'imacampus.online', 
-      'www.imacampus.online', 
-      'localhost',
-      'test.imacampus.online',
-      'academy.imacampus.online',
-      'fasttrack.imacampus.online'
-    ]
+    allowedHosts: true,
   }
 })

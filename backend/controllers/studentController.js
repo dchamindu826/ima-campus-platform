@@ -742,21 +742,14 @@ exports.getStudentDashboard = async (req, res) => {
     }
 };
 
-// 2. Enroll Businesses
+// 2. Enroll Businesses + Direct ERP Academic Hierarchy Sync (Programmes -> Years -> Intakes -> Subjects)
 exports.getAvailableEnrollments = async (req, res) => {
     try {
         const studentId = req.user?.userId || req.user?.id;
 
-        // ළමයාගේ valid payments ගන්නවා
-        const validPayments = await prisma.payment.findMany({
-            where: { studentId: parseInt(studentId), status: { in: [0, 1, 4] } }
-        });
-
-        // ළමයා enroll වෙලා ඉන්න Batch IDs
-        const enrolledBatchIds = [...new Set(validPayments.map(p => p.batchId).filter(Boolean))].map(id => parseInt(id));
-
         const businesses = await prisma.business.findMany({
             where: { status: 1 },
+            orderBy: [{ itemOrder: 'asc' }, { id: 'asc' }],
             include: {
                 batches: {
                     where: { status: 1 },
@@ -767,8 +760,93 @@ exports.getAvailableEnrollments = async (req, res) => {
             }
         });
 
+        // Query ERP Academic Hierarchy directly from Programme (Course with groupId null), AcademicYear, AcademicIntake, AcademicSubject
+        let erpProgrammes = [];
+        let erpYears = [];
+        let erpIntakes = [];
+        let erpSubjects = [];
+
+        try {
+            erpProgrammes = await prisma.course.findMany({
+                where: { groupId: null },
+                orderBy: { id: 'asc' }
+            });
+            erpYears = await prisma.$queryRawUnsafe('SELECT * FROM AcademicYear ORDER BY id ASC');
+            erpIntakes = await prisma.$queryRawUnsafe(
+                `SELECT i.*, y.title as yearTitle, y.duration as yearDuration
+                 FROM AcademicIntake i
+                 LEFT JOIN AcademicYear y ON i.yearId = y.id
+                 WHERE i.status = 'active' OR i.status IS NULL
+                 ORDER BY i.id ASC`
+            );
+            erpSubjects = await prisma.$queryRawUnsafe(
+                `SELECT s.*, l.name as lecturerName, l.title as lecturerTitle, l.photo as lecturerPhoto
+                 FROM AcademicSubject s
+                 LEFT JOIN AcademicLecturer l ON s.lecturerId = l.id
+                 ORDER BY s.id ASC`
+            );
+        } catch (academicErr) {
+            console.warn('Academic hierarchy fetch warning:', academicErr.message);
+        }
+
+        const safeParseJson = (val, fallback) => {
+            if (val === null || val === undefined) return fallback;
+            if (typeof val === 'object') return val;
+            try {
+                return JSON.parse(val);
+            } catch (e) {
+                return fallback;
+            }
+        };
+
+        const subjectsByIntake = {};
+        for (const sub of safeJson(erpSubjects)) {
+            const iid = Number(sub.intakeId);
+            if (!subjectsByIntake[iid]) subjectsByIntake[iid] = [];
+            subjectsByIntake[iid].push({
+                ...sub,
+                id: Number(sub.id),
+                intakeId: iid,
+                lecturerId: sub.lecturerId ? Number(sub.lecturerId) : null,
+                paymentGroupConfig: safeParseJson(sub.paymentGroupConfig, {}),
+            });
+        }
+
+        const normalizedIntakes = safeJson(erpIntakes).map((intake) => ({
+            ...intake,
+            id: Number(intake.id),
+            programmeId: Number(intake.programmeId),
+            yearId: intake.yearId ? Number(intake.yearId) : null,
+            isCommon: Number(intake.isCommon || 0) === 1,
+            bundleOffer: Number(intake.bundleOffer || 0) === 1,
+            bundleConfig: safeParseJson(intake.bundleDetails, null),
+            installmentPlan: Number(intake.installmentPlan || 0) === 1,
+            installmentConfig: safeParseJson(intake.installmentDetails, null),
+            paymentGroups: safeParseJson(intake.paymentGroups, []),
+            subjects: subjectsByIntake[Number(intake.id)] || [],
+        }));
+
+        const safeYears = safeJson(erpYears).map((y) => ({
+            ...y,
+            id: Number(y.id),
+            programmeId: Number(y.programmeId),
+        }));
+
+        const safeProgrammes = safeJson(erpProgrammes);
+
+        const matchProgrammeForBusiness = (biz) => {
+            const bName = String(biz.name || '').toLowerCase();
+            if (bName.includes('bio') || bName.includes('med')) {
+                return safeProgrammes.find((p) => String(p.stream || '').toLowerCase() === 'bio' || Number(p.id) === 39 || String(p.name || '').toLowerCase().includes('bio'));
+            }
+            if (bName.includes('math') || bName.includes('phys') || bName.includes('eng')) {
+                return safeProgrammes.find((p) => String(p.stream || '').toLowerCase() === 'maths' || Number(p.id) === 38 || String(p.name || '').toLowerCase().includes('math'));
+            }
+            return safeProgrammes.find((p) => String(p.name || '').toLowerCase() === bName);
+        };
+
         const safeData = safeJson(businesses);
-        
+
         for (let i = 0; i < safeData.length; i++) {
             for (let j = 0; j < safeData[i].batches.length; j++) {
                 const currentBatch = safeData[i].batches[j];
@@ -777,9 +855,21 @@ exports.getAvailableEnrollments = async (req, res) => {
                 });
                 currentBatch.installment_plans_parsed = batchInstallments || [];
             }
+
+            const matchedProgramme = matchProgrammeForBusiness(safeData[i]);
+            if (matchedProgramme) {
+                const pid = Number(matchedProgramme.id);
+                safeData[i].programme = matchedProgramme;
+                safeData[i].academicYears = safeYears.filter((y) => y.programmeId === pid);
+                safeData[i].academicIntakes = normalizedIntakes.filter((it) => it.programmeId === pid);
+            } else {
+                safeData[i].programme = null;
+                safeData[i].academicYears = [];
+                safeData[i].academicIntakes = [];
+            }
         }
 
-        res.status(200).json({ businesses: safeData });
+        res.status(200).json({ businesses: safeData, academicProgrammes: safeProgrammes });
     } catch (error) {
         console.error("Error in getAvailableEnrollments:", error);
         res.status(500).json({ error: "Failed to load courses", details: error.message });
@@ -1196,15 +1286,28 @@ exports.enrollStudent = async (req, res) => {
 
         let resolvedEnrollGroupId = groupId ? parseInt(groupId) : null;
         const parsedSubjectsList = (typeof subjects === 'string' ? JSON.parse(subjects) : (subjects || [])).map(Number).filter(Boolean);
-        if (parsedPaymentType === 2 || parsedPaymentType === 3) {
-            resolvedEnrollGroupId = await resolveTargetFullGroupId(batchId, groupId, parsedSubjectsList);
+        let safeBatchId = batchId ? parseInt(batchId) : null;
+        if (safeBatchId) {
+            const batchExists = await prisma.batch.findUnique({ where: { id: safeBatchId }, select: { id: true } });
+            if (!batchExists) {
+                safeBatchId = null;
+            }
+        }
+        if (resolvedEnrollGroupId) {
+            const grpExists = await prisma.group.findUnique({ where: { id: resolvedEnrollGroupId }, select: { id: true } });
+            if (!grpExists) {
+                resolvedEnrollGroupId = null;
+            }
+        }
+        if (safeBatchId && (parsedPaymentType === 2 || parsedPaymentType === 3)) {
+            resolvedEnrollGroupId = await resolveTargetFullGroupId(safeBatchId, resolvedEnrollGroupId, parsedSubjectsList);
         }
 
         const newPayment = await prisma.payment.create({
             data: {
                 studentId: parseInt(studentId),
-                businessId: parseInt(businessId),
-                batchId: parseInt(batchId),
+                businessId: businessId ? parseInt(businessId) : null,
+                batchId: safeBatchId,
                 groupId: resolvedEnrollGroupId,
                 subjects: JSON.stringify([...new Set((typeof subjects === 'string' ? JSON.parse(subjects) : (subjects || [])))].map(String)),
                 payment_type: parsedPaymentType,

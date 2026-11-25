@@ -24,12 +24,12 @@ export default function PrivacyPolicy() {
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
                         <div className="p-4 rounded-xl bg-slate-950/70 border border-slate-800">
                             <span className="text-red-400 font-bold block mb-1">IDDAMALGODA MEDIA ACADEMY (PVT) LTD</span>
-                            <span className="text-slate-400 block">Domain: academy.imacampus.online</span>
+                            <span className="text-slate-400 block">Domain: academy.sm48pro.lk</span>
                             <span className="text-slate-500 block mt-1">Enterprise Line: +94 11 217 7872</span>
                         </div>
                         <div className="p-4 rounded-xl bg-slate-950/70 border border-slate-800">
                             <span className="text-amber-400 font-bold block mb-1">IMA FAST TRACK (PVT) LTD</span>
-                            <span className="text-slate-400 block">Domain: fasttrack.imacampus.online</span>
+                            <span className="text-slate-400 block">Domain: fasttrack.sm48pro.lk</span>
                             <span className="text-slate-500 block mt-1">TIN: 228744492 | Mobile: +94 76 784 5326</span>
                         </div>
                     </div>
@@ -41,7 +41,7 @@ export default function PrivacyPolicy() {
 
                 <div className="space-y-6 text-slate-300 text-sm leading-relaxed">
                     <p>
-                        This Privacy Policy outlines how <strong>IDDAMALGODA MEDIA ACADEMY (PVT) LTD</strong> and <strong>IMA FAST TRACK (PVT) LTD</strong> (collectively operating as the "IMA Campus Network", "we", "our", or "us") collect, store, and process personal identification information through <code>imacampus.online</code>, <code>academy.imacampus.online</code>, and <code>fasttrack.imacampus.online</code>.
+                        This Privacy Policy outlines how <strong>IDDAMALGODA MEDIA ACADEMY (PVT) LTD</strong> and <strong>IMA FAST TRACK (PVT) LTD</strong> (collectively operating as the "IMA Campus Network", "we", "our", or "us") collect, store, and process personal identification information through <code>sm48pro.lk</code>, <code>academy.sm48pro.lk</code>, and <code>fasttrack.sm48pro.lk</code>.
                     </p>
                     
                     <h3 className="text-base font-bold text-white mt-6">1. Data Collection & Student Enrollment</h3>
@@ -60,7 +60,7 @@ export default function PrivacyPolicy() {
                         <br />
                         <strong>Administration Headquarters:</strong> No. 346/A, Robert Gunawardane Mawatha, Malabe, 10115, Sri Lanka.
                         <br />
-                        <strong>Electronic Mail:</strong> info@imacampus.online
+                        <strong>Electronic Mail:</strong> info@sm48pro.lk
                     </p>
                 </div>
             </div>

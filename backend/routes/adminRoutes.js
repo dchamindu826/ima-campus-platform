@@ -1,5 +1,8 @@
 const express = require('express');
 const router = express.Router();
+const path = require('path');
+const fs = require('fs');
+const multer = require('multer');
 const { PrismaClient } = require('@prisma/client');
 const prisma = new PrismaClient();
 const studentController = require('../controllers/studentController');
@@ -10,9 +13,37 @@ const leadDataCenterController = require('../controllers/leadDataCenterControlle
 const adminAnalyticsController = require('../controllers/adminAnalyticsController');
 const { verifyToken, requireAdmin, requireStaff, requireStudentDeleteAccess } = require('../middlewares/authMiddleware');
 
+// Setup secure image upload directory for Academic Logos & Artwork
+const academicUploadDir = path.join(__dirname, '../public/uploads/academic');
+if (!fs.existsSync(academicUploadDir)) {
+    fs.mkdirSync(academicUploadDir, { recursive: true });
+}
+
+const academicStorage = multer.diskStorage({
+    destination: (req, file, cb) => cb(null, academicUploadDir),
+    filename: (req, file, cb) => {
+        const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1E9);
+        const ext = path.extname(file.originalname) || '.png';
+        cb(null, 'academic-' + uniqueSuffix + ext);
+    }
+});
+const uploadAcademic = multer({
+    storage: academicStorage,
+    limits: { fileSize: 15 * 1024 * 1024 } // 15MB limit
+});
+
 // 🔒 All routes under /api/admin strictly require at least staff privileges
 router.use(verifyToken);
 router.use(requireStaff);
+
+// Image Upload Endpoint (For Hero Tiles, Programme Logos, Intake Logos, Lecturer Photos)
+router.post('/upload-image', uploadAcademic.single('image'), (req, res) => {
+    if (!req.file) {
+        return res.status(400).json({ error: 'No image file uploaded' });
+    }
+    const publicUrl = '/uploads/academic/' + req.file.filename;
+    res.json({ success: true, url: publicUrl, filename: req.file.filename });
+});
 
 // Executive All-in-One Analytics Hub
 router.get('/all-in-one-analytics', adminAnalyticsController.getExecutiveAnalytics);
@@ -22,6 +53,56 @@ router.get('/profile', adminController.getAdminProfile);
 
 // Admin Overview
 router.get('/overview', adminController.getSystemOverview);
+router.get('/bento-stats', adminController.getBentoDashboardStats);
+router.get('/bento-courses', adminController.getBentoCourses);
+
+// Programmes (Courses) & Hero Tiles CRUD
+router.get('/programmes', adminController.getProgrammes);
+router.get('/programmes/:id', adminController.getProgrammeById);
+router.post('/programmes', adminController.createProgramme);
+router.put('/programmes/:id', adminController.updateProgramme);
+router.delete('/programmes/:id', adminController.deleteProgramme);
+router.get('/hero-tiles', adminController.getHeroTiles);
+router.put('/hero-tiles', adminController.updateHeroTiles);
+
+// Academic Years CRUD
+router.get('/programmes/:programmeId/years', adminController.getProgrammeYears);
+router.post('/programmes/:programmeId/years', adminController.createAcademicYear);
+router.put('/years/:id', adminController.updateAcademicYear);
+router.delete('/years/:id', adminController.deleteAcademicYear);
+
+// Academic Intakes CRUD
+router.get('/programmes/:programmeId/intakes', adminController.getProgrammeIntakes);
+router.get('/intakes/:id', adminController.getIntakeById);
+router.post('/programmes/:programmeId/intakes', adminController.createAcademicIntake);
+router.put('/intakes/:id', adminController.updateAcademicIntake);
+router.delete('/intakes/:id', adminController.deleteAcademicIntake);
+
+// Academic Lecturers CRUD
+router.get('/academic/lecturers', adminController.getAcademicLecturers);
+router.post('/academic/lecturers', adminController.createAcademicLecturer);
+router.put('/academic/lecturers/:id', adminController.updateAcademicLecturer);
+router.delete('/academic/lecturers/:id', adminController.deleteAcademicLecturer);
+
+// Academic Subjects CRUD
+router.get('/intakes/:intakeId/subjects', adminController.getIntakeSubjects);
+router.post('/intakes/:intakeId/subjects', adminController.createAcademicSubject);
+router.put('/subjects/:id', adminController.updateAcademicSubject);
+router.delete('/subjects/:id', adminController.deleteAcademicSubject);
+
+// Academic Content Hub
+router.get('/academic/content-hub/overview', adminController.getContentHubOverview);
+router.get('/academic/content-hub/contents/:subjectId', adminController.getAcademicContents);
+router.post('/academic/content-hub/contents', adminController.createAcademicContent);
+router.put('/academic/content-hub/contents/:id', adminController.updateAcademicContent);
+router.delete('/academic/content-hub/contents/:id', adminController.deleteAcademicContent);
+
+// Academic Content Hub Folders & Subfolders
+router.get('/academic/content-hub/folders/:subjectId', adminController.getAcademicFolders);
+router.post('/academic/content-hub/folders', adminController.createAcademicFolder);
+router.put('/academic/content-hub/folders/:id', adminController.updateAcademicFolder);
+router.delete('/academic/content-hub/folders/:id', adminController.deleteAcademicFolder);
+
 router.get('/logs', adminController.getLiveLogs);
 router.post('/audit-logs', adminController.getAuditLogs);
 
@@ -122,9 +203,7 @@ router.delete('/database/:model/:id', requireAdmin, databaseController.deleteRec
 
 // 🔥 Ringtone Management Routes 🔥
 const ringtoneController = require('../controllers/ringtoneController');
-const multer = require('multer');
-const path = require('path');
-const storage = multer.diskStorage({
+const ringtoneStorage = multer.diskStorage({
     destination: function (req, file, cb) {
         cb(null, path.join(__dirname, '../../storage/ringtone'));
     },
@@ -132,10 +211,10 @@ const storage = multer.diskStorage({
         cb(null, Date.now() + '-' + file.originalname);
     }
 });
-const upload = multer({ storage: storage });
+const uploadRingtone = multer({ storage: ringtoneStorage });
 
 router.get('/ringtones', ringtoneController.getRingtones);
-router.post('/ringtones/upload', upload.single('ringtone'), ringtoneController.uploadRingtone);
+router.post('/ringtones/upload', uploadRingtone.single('ringtone'), ringtoneController.uploadRingtone);
 router.post('/ringtones/assign', ringtoneController.assignRingtone);
 
 // 🔥 LUMI AI ANALYSER & FORECASTING ROUTES 🔥

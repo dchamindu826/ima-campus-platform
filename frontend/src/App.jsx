@@ -17,6 +17,11 @@ import Login from './pages/auth/Login';
 import Register from './pages/auth/Register';
 import GhostAuth from './pages/auth/GhostAuth';
 import MainLayout from "./components/layouts/MainLayout";
+import BentoStaffLayout from './components/bento/BentoStaffLayout';
+import BentoDashboard from './components/bento/BentoDashboard';
+import BentoAcademic from './components/bento/BentoAcademic';
+import BentoProgrammeDetail from './components/bento/BentoProgrammeDetail';
+import BentoIntakeDetail from './components/bento/BentoIntakeDetail';
 import CallCampaignModule from './components/CoordinatorCRM/CallCampaignModule';
 import WhatsAppPermissionPopup from './components/common/WhatsAppPermissionPopup';
 import { ThemeProvider } from './contexts/ThemeContext';
@@ -32,7 +37,7 @@ import HeadlessIvrBot from './components/common/HeadlessIvrBot';
 // Dashboards & Modules
 import AdminDashboard from './pages/admin/AdminDashboard';
 import ExecutiveStatsHub from './pages/admin/ExecutiveStatsHub';
-import ContentHub from './components/common/contenthub/ContentHub';
+import BentoContentHub from './components/bento/BentoContentHub';
 import StaffManagement from './components/common/StaffManagement';
 import PaymentManagement from './components/common/PaymentManagement';
 
@@ -206,12 +211,16 @@ export default function App() {
 
   if (!authChecked) return <div className="min-h-screen bg-[#0a0f1c]"></div>;
 
-  // Subdomain detection for Meta Business Verification
+  // Subdomain detection for Meta Business Verification & Staff Portals
   const hostname = typeof window !== 'undefined' ? window.location.hostname.toLowerCase() : '';
+  const isCrmSubdomain = hostname.startsWith('crm.') || hostname.startsWith('erp.') || hostname.startsWith('staff.');
   const isAcademySubdomain = hostname.startsWith('academy.') || hostname.includes('iddamalgoda');
   const isFastTrackSubdomain = hostname.startsWith('fasttrack.') || hostname.startsWith('fast-track.');
 
   const getPublicRootComponent = () => {
+    if (isCrmSubdomain) {
+      return loggedInUser ? <Navigate to={getDashboardLink(loggedInUser)} /> : <Login setLoggedInUser={setLoggedInUser} />;
+    }
     if (isAcademySubdomain) return <AcademyLandingPage />;
     if (isFastTrackSubdomain) return <FastTrackLandingPage />;
     return <NewCampusLandingPage loggedInUser={loggedInUser} />;
@@ -261,9 +270,18 @@ export default function App() {
               element={loggedInUser ? <Navigate to={getDashboardLink(loggedInUser)} /> : <Login setLoggedInUser={setLoggedInUser} />}
             />
 
-            {/* ✅ ADMIN & STAFF ROUTES ✅ */}
-            <Route element={loggedInUser && loggedInUser.role.toUpperCase() !== 'STUDENT' && loggedInUser.role.toUpperCase() !== 'USER' ? <MainLayout loggedInUser={loggedInUser} handleLogout={handleLogout} /> : <Navigate to="/login" />}>
-              <Route path="/admin/dashboard" element={<AdminDashboard />} />
+            {/* ✅ ADMIN & STAFF ROUTES (BENTO UI) ✅ */}
+            <Route element={loggedInUser && loggedInUser.role.toUpperCase() !== 'STUDENT' && loggedInUser.role.toUpperCase() !== 'USER' ? <BentoStaffLayout loggedInUser={loggedInUser} handleLogout={handleLogout} /> : <Navigate to="/login" />}>
+              <Route path="/admin/dashboard" element={<BentoDashboard loggedInUser={loggedInUser} />} />
+              <Route path="/admin/academic" element={<BentoAcademic />} />
+              <Route path="/admin/academic/programme/:id" element={<BentoProgrammeDetail />} />
+              <Route path="/admin/academic/programme/:id/intake/:intakeId" element={<BentoIntakeDetail />} />
+              <Route path="/manager/courses" element={<BentoAcademic />} />
+              <Route path="/manager/academic/programme/:id" element={<BentoProgrammeDetail />} />
+              <Route path="/manager/academic/programme/:id/intake/:intakeId" element={<BentoIntakeDetail />} />
+              <Route path="/academic" element={<BentoAcademic />} />
+              <Route path="/manager/dashboard" element={<BentoDashboard loggedInUser={loggedInUser} />} />
+              <Route path="/admin/system-dashboard" element={<AdminDashboard />} />
               <Route path="/admin/pusthakalaya" element={<LibraryManager loggedInUser={loggedInUser} />} />
               <Route path="/admin/library" element={<LibraryManager loggedInUser={loggedInUser} />} />
               <Route path="/manager/pusthakalaya" element={<LibraryManager loggedInUser={loggedInUser} />} />
@@ -307,7 +325,7 @@ export default function App() {
               <Route path="/theme-showcase" element={<ThemeShowcase />} />
 
               {/* Common Panels */}
-              <Route path="/admin/content-hub" element={<ContentHub loggedInUser={loggedInUser} />} />
+              <Route path="/admin/content-hub" element={<BentoContentHub loggedInUser={loggedInUser} />} />
               <Route path="/admin/staff" element={<StaffManagement loggedInUser={loggedInUser} />} />
               <Route path="/admin/payments" element={<PaymentManagement loggedInUser={loggedInUser} />} />
 

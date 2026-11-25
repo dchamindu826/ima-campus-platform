@@ -106,7 +106,7 @@ export default function NewCampusLandingPage({ loggedInUser }) {
 
   const getImageUrl = (imageName) => {
     if (!imageName || imageName === 'default.png' || imageName === 'null') return '/logo.png';
-    return `https://imacampus.online/storage/icons/${imageName}`;
+    return `https://sm48pro.lk/storage/icons/${imageName}`;
   };
 
   const getDashboardLink = () => {
@@ -1443,14 +1443,14 @@ export default function NewCampusLandingPage({ loggedInUser }) {
               <span className="text-slate-200 font-medium">Campus: No. 346/A, Robert Gunawardane Mawatha, Malabe</span>
             </div>
             <div className="flex items-center gap-4">
-              <a href="mailto:info@imacampus.online" className="hover:text-white transition-colors flex items-center gap-1.5">
+              <a href="mailto:info@sm48pro.lk" className="hover:text-white transition-colors flex items-center gap-1.5">
                 <Mail size={13} className="text-amber-400" />
-                <span>info@imacampus.online</span>
+                <span>info@sm48pro.lk</span>
               </a>
               <span className="text-white/20">|</span>
-              <a href="https://www.imacampus.online" className="hover:text-white transition-colors flex items-center gap-1.5">
+              <a href="https://www.sm48pro.lk" className="hover:text-white transition-colors flex items-center gap-1.5">
                 <Globe size={13} className="text-blue-400" />
-                <span>www.imacampus.online</span>
+                <span>www.sm48pro.lk</span>
               </a>
             </div>
           </div>
@@ -1510,11 +1510,11 @@ export default function NewCampusLandingPage({ loggedInUser }) {
               </li>
               <li className="flex items-center gap-2">
                 <Mail size={13} className="text-[#7d0202] shrink-0" />
-                <a href="mailto:info@imacampus.online" className="hover:text-[#7d0202] transition-colors">info@imacampus.online</a>
+                <a href="mailto:info@sm48pro.lk" className="hover:text-[#7d0202] transition-colors">info@sm48pro.lk</a>
               </li>
               <li className="flex items-center gap-2">
                 <Globe size={13} className="text-[#7d0202] shrink-0" />
-                <a href="https://www.imacampus.online" target="_blank" rel="noreferrer" className="hover:text-[#7d0202] transition-colors">www.imacampus.online</a>
+                <a href="https://www.sm48pro.lk" target="_blank" rel="noreferrer" className="hover:text-[#7d0202] transition-colors">www.sm48pro.lk</a>
               </li>
               <li className="flex items-center gap-2">
                 <Phone size={13} className="text-[#7d0202] shrink-0" />
@@ -1528,7 +1528,7 @@ export default function NewCampusLandingPage({ loggedInUser }) {
 
         <div className="max-w-7xl mx-auto mt-10 pt-5 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-3 text-slate-500 text-[11px]">
           <p>© {new Date().getFullYear()} IMA Campus Higher Education Center. Operated by <strong>IDDAMALGODA MEDIA ACADEMY (PVT) LTD</strong> & <strong>IMA FAST TRACK (PVT) LTD</strong>.</p>
-          <p>No. 346/A, Robert Gunawardane Mawatha, Malabe • info@imacampus.online</p>
+          <p>No. 346/A, Robert Gunawardane Mawatha, Malabe • info@sm48pro.lk</p>
         </div>
       </footer>
 

@@ -33,8 +33,10 @@ export const ThemeProvider = ({ children }) => {
     localStorage.setItem('themeMode', isDarkMode ? 'dark' : 'light');
     if (isDarkMode) {
       document.documentElement.classList.add('dark');
+      document.documentElement.removeAttribute('data-theme');
     } else {
       document.documentElement.classList.remove('dark');
+      document.documentElement.setAttribute('data-theme', 'light');
     }
   }, [isDarkMode]);
 

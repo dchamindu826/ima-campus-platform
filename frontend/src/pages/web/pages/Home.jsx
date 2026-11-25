@@ -56,7 +56,7 @@ export default function IMACampusLandingPage({ loggedInUser }) {
   // 🔥 FIX: Meka thama Logo eka hadana hari URL eka 🔥
   const getImageUrl = (imageName) => {
       if (!imageName || imageName === 'default.png' || imageName === 'null') return '/logo.png';
-      return `https://imacampus.online/storage/icons/${imageName}`;
+      return `https://sm48pro.lk/storage/icons/${imageName}`;
   };
 
   const getDashboardLink = () => {
@@ -248,7 +248,7 @@ export default function IMACampusLandingPage({ loggedInUser }) {
               </li>
               <li className="flex items-start gap-3">
                 <Mail size={16} className="text-red-500 mt-0.5 shrink-0"/> 
-                <a href="mailto:info@imacampus.online" className="hover:text-red-400 transition-colors">info@imacampus.online</a>
+                <a href="mailto:info@sm48pro.lk" className="hover:text-red-400 transition-colors">info@sm48pro.lk</a>
               </li>
               <li className="flex items-start gap-3">
                 <Phone size={16} className="text-red-500 mt-0.5 shrink-0"/> 

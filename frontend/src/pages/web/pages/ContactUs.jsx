@@ -341,10 +341,10 @@ export default function ContactUs() {
                                     <div>
                                         <p className="text-xs uppercase tracking-wider text-slate-400 font-bold mb-1">Official Email</p>
                                         <a
-                                            href="mailto:info@imacampus.online"
+                                            href="mailto:info@sm48pro.lk"
                                             className="text-white font-bold text-base hover:text-red-400 transition-colors"
                                         >
-                                            info@imacampus.online
+                                            info@sm48pro.lk
                                         </a>
                                         <p className="text-xs text-slate-400 mt-0.5">Admissions & General Communications</p>
                                     </div>
@@ -358,12 +358,12 @@ export default function ContactUs() {
                                     <div>
                                         <p className="text-xs uppercase tracking-wider text-slate-400 font-bold mb-1">Official Portal</p>
                                         <a
-                                            href="https://www.imacampus.online"
+                                            href="https://www.sm48pro.lk"
                                             target="_blank"
                                             rel="noreferrer"
                                             className="text-white font-bold text-base hover:text-blue-400 transition-colors"
                                         >
-                                            www.imacampus.online
+                                            www.sm48pro.lk
                                         </a>
                                         <p className="text-xs text-slate-400 mt-0.5">Digital Learning & Student Hub</p>
                                     </div>

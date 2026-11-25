@@ -334,7 +334,7 @@ const TaskExecutionModal = ({ task, onClose, onComplete }) => {
             let url = api.defaults.baseURL || 'http://localhost:5000/api';
             return url.endsWith('/') ? url.slice(0, -1) : url;
         }
-        return 'https://imacampus.online/api';
+        return 'https://sm48pro.lk/api';
     };
 
     const normalizeSub = (str) => {

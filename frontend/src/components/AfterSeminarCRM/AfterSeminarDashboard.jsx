@@ -51,6 +51,9 @@ export default function AfterSeminarDashboard() {
         }
       });
       setBusinesses(uniqueBiz);
+      if (!selectedBusiness && uniqueBiz.length > 0) {
+        setSelectedBusiness(String(uniqueBiz[0].id));
+      }
     } catch (err) { console.error("Error fetching batches:", err); }
   };
 
@@ -84,13 +87,13 @@ export default function AfterSeminarDashboard() {
   }, [businesses, isAdmin, user]);
 
   useEffect(() => {
-    if (!isAdmin && displayBusinesses.length > 0) {
+    if (displayBusinesses.length > 0) {
       const isValid = displayBusinesses.some(b => String(b.id) === String(selectedBusiness));
       if (!selectedBusiness || !isValid) {
         setSelectedBusiness(String(displayBusinesses[0].id));
       }
     }
-  }, [displayBusinesses, isAdmin, selectedBusiness, setSelectedBusiness]);
+  }, [displayBusinesses, selectedBusiness, setSelectedBusiness]);
 
   const displayBatches = batches.filter(b => {
       if (selectedBusiness) return String(b.businessId) === String(selectedBusiness);

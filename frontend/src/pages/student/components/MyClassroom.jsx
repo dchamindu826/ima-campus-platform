@@ -18,7 +18,7 @@ export default function MyClassroom() {
     const [activeStream, setActiveStream] = useState('All');
     const [classTypeFilter, setClassTypeFilter] = useState('All'); // 'All', 'Theory', 'Paper'
 
-    const backendBaseUrl = axios.defaults.baseURL ? axios.defaults.baseURL.replace('/api', '') : 'https://imacampus.online';
+    const backendBaseUrl = axios.defaults.baseURL ? axios.defaults.baseURL.replace('/api', '') : 'https://sm48pro.lk';
 
     useEffect(() => {
         axios.get('/student/classroom')

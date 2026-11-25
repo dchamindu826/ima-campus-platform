@@ -183,6 +183,7 @@ model Course {
   groupId       Int?
   group         Group?         @relation(fields: [groupId], references: [id])
   createdAt     DateTime       @default(now())
+  logo          String?
   tuteStocks    TuteStock[]
   deliveryItems DeliveryItem[]
 

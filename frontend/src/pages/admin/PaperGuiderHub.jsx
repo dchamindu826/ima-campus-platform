@@ -73,7 +73,7 @@ export default function PaperGuiderHub({ loggedInUser }) {
         return url.replace('/api', '');
       }
     }
-    return 'https://imacampus.online';
+    return 'https://sm48pro.lk';
   };
 
   // Grade badge styling

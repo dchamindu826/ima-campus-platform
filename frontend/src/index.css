@@ -1,6 +1,8 @@
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Hanken+Grotesk:wght@400;500;600;700;800&family=Manrope:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Sora:wght@500;600;700&family=Noto+Sans+Sinhala:wght@400;500;600;700&display=swap');
 @import "tailwindcss";
 @plugin "@tailwindcss/typography";
+@import "./styles/bento.css";
+@import "./styles/erp.css";
 
 /* 🔥 FIX: Tailwind v4 Class-based Dark Mode 🔥 */
 @variant dark (&:where(.dark, .dark *));
@@ -41,7 +43,19 @@ body {
   font-family: 'Inter', sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
   margin: 0;
   -webkit-font-smoothing: antialiased;
-  background-color: #000;
+  background-color: #070b12;
+}
+
+html[data-theme="light"] body,
+html:not(.dark) body {
+  background-color: #F4F7FC !important;
+  color: #0F172A;
+}
+
+/* Keep the SM48 detached dark sidebar immune to global light-mode overrides */
+aside.sm48-dark-sidebar {
+  background-color: #091022 !important;
+  color: #F1F5F9 !important;
 }
 
 /* Custom Scrollbars */
