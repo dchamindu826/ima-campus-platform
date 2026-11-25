@@ -4,6 +4,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import axios from '../../../api/axios';
 import { UploadCloud, CreditCard, ChevronRight, Wallet, ArrowLeft, ArrowRight, CheckCircle, Tag, X, Info, Camera, Ban, Paperclip, User, BookOpen, MonitorPlay, FileSignature, Calculator, Stethoscope } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { useTheme } from '../../../contexts/ThemeContext';
 
 import correctCdmImg from '../../../assets/correct-cdm.jpg';
 import wrongCdmImg from '../../../assets/wrong-cdm.jpg';
@@ -11,6 +12,7 @@ import correctReceiptImg from '../../../assets/correct-receipt.jpg';
 import wrongReceiptImg from '../../../assets/wrong-receipt.jpg';
 
 const EnrollmentTab = ({ businesses, setActiveTab }) => {
+  const { isDarkMode } = useTheme();
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -403,88 +405,92 @@ const EnrollmentTab = ({ businesses, setActiveTab }) => {
     return unpaidGroup || groups[0];
   };
 
-  const activateWorkspaceBatch = (batch, preferredClassType = null, preferredPlan = null) => {
-    if (!batch) {
-      setSelectedBatch(null);
-      setPaymentPlan(null);
-      setSelectedGroup(null);
-      setSelectedSubjects([]);
-      return;
-    }
-
-    setSelectedBatch(batch);
+  const openBusinessWorkspace = (business) => {
+    setSelectedBusiness(business);
+    setSelectedYearId('all');
+    setSelectedBatch(null);
+    setPaymentPlan(null);
+    setSelectedGroup(null);
     setSelectedSubjects([]);
     setActiveStream('All');
+    setSelectionLevel(1);
+  };
 
-    const { theoryCount, paperCount } = getBatchCourseCounts(batch);
-    const hasTheoryGroups = (batch?.groups || []).some(g => parseInt(g.classType || 1, 10) === 1);
-    const hasPaperGroups = (batch?.groups || []).some(g => parseInt(g.classType || 1, 10) === 2);
-
-    const canTheory = theoryCount > 0 || hasTheoryGroups;
-    const canPaper = paperCount > 0 || hasPaperGroups;
-
-    let nextClassType = preferredClassType || 'theory';
-    if (nextClassType === 'paper' && !canPaper && canTheory) nextClassType = 'theory';
-    if (nextClassType === 'theory' && !canTheory && canPaper) nextClassType = 'paper';
-    setSelectedClassType(nextClassType);
-
-    const targetType = nextClassType === 'paper' ? 2 : 1;
+  const proceedToPaymentOrSubjects = (batch, classType) => {
+    const targetType = classType === 'paper' ? 2 : 1;
     const availableGroups = (batch?.groups || []).filter(g => parseInt(g.classType || 1, 10) === targetType);
     const hasMonthly = availableGroups.some(g => g.type === 1);
     const hasFull = availableGroups.some(g => g.type !== 1);
 
-    let nextPlan = preferredPlan;
-    if (!nextPlan) {
-      nextPlan = hasMonthly ? 'monthly' : (hasFull ? 'full' : null);
-    } else if (nextPlan === 'monthly' && !hasMonthly && hasFull) {
-      nextPlan = 'full';
-    } else if (nextPlan === 'full' && !hasFull && hasMonthly) {
-      nextPlan = 'monthly';
-    }
+    setSelectedSubjects([]);
+    setActiveStream('All');
 
-    setPaymentPlan(nextPlan);
-    if (nextPlan === 'monthly') {
+    if (hasMonthly && hasFull) {
+      setPaymentPlan(null);
+      setSelectedGroup(null);
+      setSelectionLevel(3); // Step 3: One-Time vs Monthly Bento
+    } else if (hasMonthly) {
+      setPaymentPlan('monthly');
       const mGroups = availableGroups.filter(g => g.type === 1).sort((a, b) => a.itemOrder - b.itemOrder);
       setSelectedGroup(findBestDefaultGroup(mGroups, 'monthly') || mGroups[0] || null);
-    } else if (nextPlan === 'full') {
+      setSelectionLevel(4); // Step 4: Subjects & Checkout
+    } else if (hasFull) {
+      setPaymentPlan('full');
       const fGroups = availableGroups.filter(g => g.type !== 1).sort((a, b) => a.itemOrder - b.itemOrder);
       setSelectedGroup(fGroups[0] || null);
+      setSelectionLevel(4); // Step 4: Subjects & Checkout
     } else {
+      setPaymentPlan(null);
       setSelectedGroup(null);
+      setSelectionLevel(4);
     }
-  };
-
-  const openBusinessWorkspace = (business) => {
-    setSelectedBusiness(business);
-    setSelectedYearId('all');
-    setSelectionLevel(1);
-    const erpIntakes = buildAcademicIntakes(business);
-    const initialBatches = erpIntakes.length > 0 ? erpIntakes : (business?.batches || []);
-    if (initialBatches.length > 0) {
-      activateWorkspaceBatch(initialBatches[0]);
-    } else {
-      activateWorkspaceBatch(null);
-    }
-  };
-
-  const proceedToPaymentOrSubjects = (batch, classType) => {
-    activateWorkspaceBatch(batch, classType);
-    setSelectionLevel(1);
   };
 
   const handleBatchSelect = (batch) => {
-    activateWorkspaceBatch(batch);
-    setSelectionLevel(1);
+    setSelectedBatch(batch);
+    setSelectedSubjects([]);
+    setActiveStream('All');
+
+    const bType = parseInt(batch?.type || 1, 10);
+    const { theoryCount, paperCount } = getBatchCourseCounts(batch);
+    const hasTheoryGroups = (batch?.groups || []).some(g => parseInt(g.classType || 1, 10) === 1);
+    const hasPaperGroups = (batch?.groups || []).some(g => parseInt(g.classType || 1, 10) === 2);
+
+    const hasBothStreams = (bType === 3 || bType === 4) ||
+                           (paperCount > 0 && theoryCount > 0) ||
+                           (hasPaperGroups && hasTheoryGroups);
+
+    if (hasBothStreams) {
+      setSelectionLevel(2); // Step 2: Paper vs Theory Bento
+    } else if (bType === 2 || (paperCount > 0 && theoryCount === 0) || (hasPaperGroups && !hasTheoryGroups)) {
+      setSelectedClassType('paper');
+      proceedToPaymentOrSubjects(batch, 'paper');
+    } else {
+      setSelectedClassType('theory');
+      proceedToPaymentOrSubjects(batch, 'theory');
+    }
   };
 
   const handleClassTypeSelect = (type) => {
-    if (!selectedBatch) return;
-    activateWorkspaceBatch(selectedBatch, type, paymentPlan);
+    setSelectedClassType(type);
+    proceedToPaymentOrSubjects(selectedBatch, type);
   };
 
-  const handlePaymentPlanSwitch = (plan) => {
+  const handlePaymentPlanSelect = (plan) => {
     if (!selectedBatch) return;
-    activateWorkspaceBatch(selectedBatch, selectedClassType, plan);
+    setPaymentPlan(plan);
+    setSelectedSubjects([]);
+    const targetType = selectedClassType === 'paper' ? 2 : 1;
+    const availableGroups = (selectedBatch.groups || []).filter(g => parseInt(g.classType || 1, 10) === targetType);
+    if (plan === 'monthly') {
+      const mGroups = availableGroups.filter(g => g.type === 1).sort((a, b) => a.itemOrder - b.itemOrder);
+      setSelectedGroup(findBestDefaultGroup(mGroups, 'monthly') || mGroups[0] || null);
+      setUpgradeTrack('monthly');
+    } else {
+      const fGroups = availableGroups.filter(g => g.type !== 1).sort((a, b) => a.itemOrder - b.itemOrder);
+      setSelectedGroup(fGroups[0] || null);
+    }
+    setSelectionLevel(4);
   };
   
   const getFilteredGroups = () => {
@@ -926,14 +932,68 @@ const EnrollmentTab = ({ businesses, setActiveTab }) => {
 
   const handleBackNavigation = () => {
     if (selectionLevel > 0) {
-      setSelectionLevel(0);
-      setSelectedBusiness(null);
-      setSelectedBatch(null);
-      setSelectedGroup(null);
-      setPaymentPlan(null);
-      setSelectedSubjects([]);
-      setSelectedYearId('all');
-      setActiveStream('All');
+      if (selectionLevel === 4) {
+        const bType = parseInt(selectedBatch?.type || 1, 10);
+        const { theoryCount, paperCount } = getBatchCourseCounts(selectedBatch);
+        const hasPaperGroups = (selectedBatch?.groups || []).some(g => parseInt(g.classType || 1, 10) === 2);
+        const hasTheoryGroups = (selectedBatch?.groups || []).some(g => parseInt(g.classType || 1, 10) === 1);
+        const hasBothStreams = (bType === 3 || bType === 4) || (paperCount > 0 && theoryCount > 0) || (hasPaperGroups && hasTheoryGroups);
+
+        const targetType = selectedClassType === 'paper' ? 2 : 1;
+        const availableGroups = (selectedBatch?.groups || []).filter(g => parseInt(g.classType || 1, 10) === targetType);
+        const hasMonthly = availableGroups.some(g => g.type === 1);
+        const hasFull = availableGroups.some(g => g.type !== 1);
+        const hadPaymentPlanStep = hasMonthly && hasFull;
+
+        setPaymentPlan(null);
+        setSelectedGroup(null);
+        setSelectedSubjects([]);
+        setActiveStream('All');
+
+        if (hadPaymentPlanStep) {
+          setSelectionLevel(3);
+          return;
+        } else if (hasBothStreams) {
+          setSelectionLevel(2);
+          return;
+        } else {
+          setSelectionLevel(1);
+          setSelectedBatch(null);
+          return;
+        }
+      }
+
+      if (selectionLevel === 3) {
+        const bType = parseInt(selectedBatch?.type || 1, 10);
+        const { theoryCount, paperCount } = getBatchCourseCounts(selectedBatch);
+        const hasPaperGroups = (selectedBatch?.groups || []).some(g => parseInt(g.classType || 1, 10) === 2);
+        const hasTheoryGroups = (selectedBatch?.groups || []).some(g => parseInt(g.classType || 1, 10) === 1);
+        const hasBothStreams = (bType === 3 || bType === 4) || (paperCount > 0 && theoryCount > 0) || (hasPaperGroups && hasTheoryGroups);
+
+        setPaymentPlan(null);
+        if (hasBothStreams) {
+          setSelectionLevel(2);
+          return;
+        } else {
+          setSelectionLevel(1);
+          setSelectedBatch(null);
+          return;
+        }
+      }
+
+      if (selectionLevel === 2) {
+        setSelectionLevel(1);
+        setSelectedBatch(null);
+        return;
+      }
+
+      if (selectionLevel === 1) {
+        setSelectionLevel(0);
+        setSelectedBusiness(null);
+        setSelectedBatch(null);
+        setSelectedYearId('all');
+        return;
+      }
     }
   };
 
@@ -945,27 +1005,44 @@ const EnrollmentTab = ({ businesses, setActiveTab }) => {
     <div id="enrollment-main-container" className="w-full h-full relative text-slate-900 dark:text-white pb-[100px] lg:pb-0 overflow-x-hidden overflow-y-auto [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]"> 
         <div className="w-full mx-auto pb-6 md:pt-4">
             {selectionLevel > 0 && (
-                <div className="mb-5 relative z-20 flex items-center justify-between gap-3 flex-wrap">
-                    <button onClick={handleBackNavigation} className="text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white bg-white dark:bg-[#0D1830] hover:bg-slate-100 dark:hover:bg-[#132242] px-4 py-2 rounded-xl font-bold text-xs flex items-center gap-2 transition-colors border border-slate-200 dark:border-white/15 shadow-sm">
-                        <ArrowLeft size={15} /> All Streams
+                <div className="mb-5 relative z-20 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <button onClick={handleBackNavigation} className="text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white bg-white dark:bg-[#0D1830] hover:bg-slate-100 dark:hover:bg-[#132242] px-4 py-2 rounded-xl font-bold text-xs flex items-center gap-2 transition-colors w-max border border-slate-200 dark:border-white/15 shadow-sm">
+                        <ArrowLeft size={15} /> Back
                     </button>
-                    {selectedBusiness && (
-                        <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-slate-50 dark:bg-[#0D1830] border border-slate-200 dark:border-white/15 text-xs font-bold text-slate-600 dark:text-slate-300 shadow-sm">
-                            <span className="text-slate-900 dark:text-white font-extrabold">{selectedBusiness.name}</span>
-                            {selectedBatch?.yearTitle && (
-                                <>
-                                    <span className="text-slate-400">›</span>
-                                    <span className="text-[#F26B25]">{selectedBatch.yearTitle}</span>
-                                </>
-                            )}
-                            {selectedBatch && (
-                                <>
-                                    <span className="text-slate-400">›</span>
-                                    <span className="truncate max-w-[200px] text-slate-800 dark:text-white">{selectedBatch.name}</span>
-                                </>
-                            )}
-                        </div>
-                    )}
+
+                    {/* SM48 Bento Stepper */}
+                    <div className="flex items-center gap-1.5 flex-wrap bg-slate-50 dark:bg-[#0D1830] border border-slate-200 dark:border-white/10 px-2.5 py-1.5 rounded-2xl shadow-sm">
+                        {[
+                          { lvl: 1, label: '1. Year & Intake' },
+                          { lvl: 2, label: '2. Theory / Paper' },
+                          { lvl: 3, label: '3. Payment Plan' },
+                          { lvl: 4, label: '4. Subjects & Checkout' },
+                        ].map((st, i) => {
+                          const isCurrent = selectionLevel === st.lvl;
+                          const isCompleted = selectionLevel > st.lvl;
+                          const canJump = isCompleted && !(st.lvl === 2 && !selectedBatch) && !(st.lvl === 3 && !selectedBatch);
+                          return (
+                            <React.Fragment key={st.lvl}>
+                              <button
+                                type="button"
+                                disabled={!canJump}
+                                onClick={() => canJump && setSelectionLevel(st.lvl)}
+                                className={`px-2.5 py-1 rounded-xl text-[11px] font-extrabold transition-all flex items-center gap-1.5 ${
+                                  isCurrent
+                                    ? 'bg-[#F26B25] text-[#0E1A33] shadow-sm'
+                                    : isCompleted
+                                      ? 'bg-teal-500/15 text-teal-700 dark:text-[#45D9CF] hover:bg-teal-500/25 cursor-pointer'
+                                      : 'text-slate-400 dark:text-slate-500 cursor-default'
+                                }`}
+                              >
+                                {isCompleted && <CheckCircle size={11} />}
+                                <span>{st.label}</span>
+                              </button>
+                              {i < 3 && <span className="text-slate-300 dark:text-slate-600 text-xs">›</span>}
+                            </React.Fragment>
+                          );
+                        })}
+                    </div>
                 </div>
             )}
 
@@ -1118,25 +1195,524 @@ const EnrollmentTab = ({ businesses, setActiveTab }) => {
                     </div>
                 )}
 
-                {/* UNIFIED SM48 ACADEMIC EXPLORER (Unique Modular Design) */}
-                {selectionLevel >= 1 && (() => {
+                {/* STEP 1: BENTO ACADEMIC YEAR & INTAKE PICKER */}
+                {selectionLevel === 1 && (() => {
                     const years = selectedBusiness?.academicYears || [];
                     const allBatches = getAllBusinessBatches();
                     const visibleBatches = getFilteredBatches();
                     const activeYear = selectedYearId !== 'all'
                       ? years.find(y => String(y.id) === String(selectedYearId))
                       : null;
-
                     const streamLogo = selectedBusiness?.programme?.logo || selectedBusiness?.logo;
-                    const batchCounts = selectedBatch ? getBatchCourseCounts(selectedBatch) : { theoryCount: 0, paperCount: 0 };
-                    const hasTheoryForBatch = batchCounts.theoryCount > 0 || (selectedBatch?.groups || []).some(g => parseInt(g.classType || 1, 10) === 1);
-                    const hasPaperForBatch = batchCounts.paperCount > 0 || (selectedBatch?.groups || []).some(g => parseInt(g.classType || 1, 10) === 2);
 
-                    const currentClassTarget = selectedClassType === 'paper' ? 2 : 1;
-                    const classGroups = (selectedBatch?.groups || []).filter(g => parseInt(g.classType || 1, 10) === currentClassTarget);
-                    const hasMonthlyOption = classGroups.some(g => g.type === 1);
-                    const hasFullOption = classGroups.some(g => g.type !== 1);
+                    return (
+                    <div className="space-y-5 w-full max-w-6xl mx-auto animate-fade-in">
+                      {/* Bento Hero Strip (Warm Peach-Mint in Light / Deep Navy in Dark) */}
+                      <div
+                        className="rounded-[26px] border border-orange-200/70 dark:border-white/10 p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4 shadow-sm"
+                        style={{
+                          background: isDarkMode
+                            ? 'linear-gradient(135deg, #0D1830 0%, #10203F 60%, #0C2530 100%)'
+                            : 'linear-gradient(135deg, #FFF3EA 0%, #FFFFFF 55%, #ECFDFB 100%)'
+                        }}
+                      >
+                        <div className="flex items-center gap-4 min-w-0">
+                          <div className="w-14 h-14 rounded-2xl bg-white dark:bg-[#091022] border border-orange-200/80 dark:border-white/15 flex items-center justify-center shrink-0 overflow-hidden shadow-sm">
+                            {renderLogoMedia(streamLogo, '🎓', 'w-full h-full object-cover', 'text-3xl leading-none')}
+                          </div>
+                          <div className="min-w-0">
+                            <span className="text-[10px] font-black uppercase tracking-widest text-[#F26B25]">Step 1 · Year &amp; Intake</span>
+                            <h2 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight truncate">
+                              {selectedBusiness?.programme?.name || selectedBusiness?.name}
+                            </h2>
+                            <p className="text-xs text-slate-600 dark:text-slate-300 font-medium truncate mt-0.5">
+                              {selectedBusiness?.programme?.description || 'Pick your A/L exam year and open intake'}
+                            </p>
+                          </div>
+                        </div>
 
+                        {years.length > 0 && (
+                          <div className="flex flex-wrap items-center gap-1.5 bg-white/90 dark:bg-[#091022] p-1.5 rounded-2xl border border-slate-200/80 dark:border-white/10 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => setSelectedYearId('all')}
+                              className={`px-3.5 py-2 rounded-xl text-xs font-extrabold transition-all ${
+                                selectedYearId === 'all'
+                                  ? 'bg-[#F26B25] text-[#0E1A33] shadow-sm'
+                                  : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/10'
+                              }`}
+                            >
+                              All Years ({allBatches.length})
+                            </button>
+                            {years.map(year => {
+                              const countForYear = allBatches.filter(b => b.isCommon || String(b.yearId) === String(year.id)).length;
+                              const active = String(selectedYearId) === String(year.id);
+                              return (
+                                <button
+                                  key={year.id}
+                                  type="button"
+                                  onClick={() => setSelectedYearId(String(year.id))}
+                                  className={`px-3.5 py-2 rounded-xl text-xs font-extrabold transition-all flex items-center gap-1.5 ${
+                                    active
+                                      ? 'bg-[#F26B25] text-[#0E1A33] shadow-sm'
+                                      : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/10'
+                                  }`}
+                                >
+                                  <span>{year.title}</span>
+                                  <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-black ${active ? 'bg-[#0E1A33] text-white' : 'bg-slate-100 dark:bg-white/10 text-slate-600 dark:text-slate-300'}`}>
+                                    {countForYear}
+                                  </span>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Asymmetric Bento Grid: Left Academic Year Term Box + Right Intakes Grid */}
+                      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+                        {/* Left Column (4 cols): Academic Year Summary Bento Tile */}
+                        <div className="lg:col-span-4 space-y-4">
+                          <div className="rounded-[24px] bg-slate-50 dark:bg-[#0D1830] border border-slate-200 dark:border-white/10 p-5 space-y-4 shadow-sm">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-[10px] font-black uppercase tracking-widest px-2.5 py-1 rounded-full bg-teal-500/15 text-teal-700 dark:text-[#45D9CF] border border-teal-500/25">
+                                {activeYear ? activeYear.title : 'All Academic Terms'}
+                              </span>
+                              {activeYear?.duration && (
+                                <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
+                                  {activeYear.duration}
+                                </span>
+                              )}
+                            </div>
+
+                            <div>
+                              <h3 className="text-lg font-black text-slate-900 dark:text-white">
+                                {activeYear ? `${activeYear.title} Programme` : 'Explore Open Intakes'}
+                              </h3>
+                              <p className="text-xs text-slate-600 dark:text-slate-300 mt-1.5 leading-relaxed">
+                                {activeYear?.note
+                                  ? activeYear.note
+                                  : 'Select an intake card on the right to choose Theory or Paper classes and view pricing options.'}
+                              </p>
+                            </div>
+
+                            <div className="grid grid-cols-2 gap-2.5 pt-2 border-t border-slate-200 dark:border-white/10">
+                              <div className="rounded-xl bg-white dark:bg-[#091022] border border-slate-200 dark:border-white/10 p-3">
+                                <span className="block text-[10px] font-bold uppercase text-slate-400">Available</span>
+                                <span className="text-xl font-black text-slate-900 dark:text-white">{visibleBatches.length}</span>
+                                <span className="block text-[10px] font-semibold text-slate-500 dark:text-slate-400">Intake{visibleBatches.length === 1 ? '' : 's'}</span>
+                              </div>
+                              <div className="rounded-xl bg-white dark:bg-[#091022] border border-slate-200 dark:border-white/10 p-3">
+                                <span className="block text-[10px] font-bold uppercase text-slate-400">Exam Years</span>
+                                <span className="text-xl font-black text-[#F26B25]">{years.length || 1}</span>
+                                <span className="block text-[10px] font-semibold text-slate-500 dark:text-slate-400">Configured</span>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* Right Column (8 cols): Compact Asymmetric Bento Intake Tiles */}
+                        <div className="lg:col-span-8">
+                          {visibleBatches.length === 0 ? (
+                            <div className="text-center py-14 px-6 bg-slate-50 dark:bg-[#0D1830] rounded-[24px] border border-slate-200 dark:border-white/10 space-y-3">
+                              <div className="w-12 h-12 mx-auto rounded-2xl bg-orange-500/10 text-[#F26B25] flex items-center justify-center border border-orange-500/20">
+                                <BookOpen size={24} />
+                              </div>
+                              <h4 className="text-base font-extrabold text-slate-900 dark:text-white">
+                                {selectedYearId !== 'all' ? 'No Intakes Published for This Year' : 'No Active Batches Published Yet'}
+                              </h4>
+                              <p className="text-xs text-slate-500 dark:text-slate-400">
+                                {selectedYearId !== 'all' ? 'Switch back to All Years to view open intakes.' : 'Intakes added in ERP Academic will appear here automatically.'}
+                              </p>
+                              {selectedYearId !== 'all' && (
+                                <button
+                                  type="button"
+                                  onClick={() => setSelectedYearId('all')}
+                                  className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#F26B25] text-[#0E1A33] text-xs font-extrabold shadow-sm"
+                                >
+                                  Show All Years
+                                </button>
+                              )}
+                            </div>
+                          ) : (
+                            <div className={`grid gap-4 ${visibleBatches.length === 1 ? 'grid-cols-1' : 'grid-cols-1 sm:grid-cols-2'}`}>
+                              {visibleBatches.map(batch => {
+                                const bType = parseInt(batch?.type || 1, 10);
+                                const { theoryCount, paperCount } = getBatchCourseCounts(batch);
+                                return (
+                                  <button
+                                    key={batch.id}
+                                    type="button"
+                                    onClick={() => handleBatchSelect(batch)}
+                                    className="group text-left rounded-[24px] bg-white dark:bg-[#0D1830] border border-slate-200 dark:border-white/10 hover:border-[#F26B25] dark:hover:border-[#F26B25] p-5 shadow-sm hover:shadow-xl transition-all duration-300 flex flex-col justify-between gap-4 cursor-pointer hover:-translate-y-1"
+                                  >
+                                    <div className="flex items-start justify-between gap-3">
+                                      <div className="w-16 h-16 rounded-2xl bg-slate-100 dark:bg-[#091022] border border-slate-200 dark:border-white/10 flex items-center justify-center shrink-0 overflow-hidden shadow-sm group-hover:scale-105 transition-transform">
+                                        {renderLogoMedia(batch.logo || streamLogo, '🎓', 'w-full h-full object-cover', 'text-3xl leading-none')}
+                                      </div>
+                                      <div className="flex flex-col items-end gap-1.5">
+                                        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25">
+                                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                                          Open
+                                        </span>
+                                        {(batch.yearTitle || batch.isCommon) && (
+                                          <span className="text-[10px] font-black uppercase px-2.5 py-0.5 rounded-md bg-orange-500/10 text-[#F26B25]">
+                                            {batch.isCommon ? 'All Years' : batch.yearTitle}
+                                          </span>
+                                        )}
+                                      </div>
+                                    </div>
+
+                                    <div>
+                                      <h4 className="font-black text-lg sm:text-xl text-slate-900 dark:text-white group-hover:text-[#F26B25] transition-colors">
+                                        {batch.name}
+                                      </h4>
+                                      <div className="flex items-center gap-2 mt-2 flex-wrap">
+                                        <span className={`text-[10px] font-extrabold uppercase px-2.5 py-0.5 rounded-md ${
+                                          bType === 2 || (paperCount > 0 && theoryCount === 0)
+                                            ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                                            : (bType === 3 || bType === 4 || (paperCount > 0 && theoryCount > 0))
+                                              ? 'bg-teal-500/15 text-teal-700 dark:text-[#45D9CF]'
+                                              : 'bg-blue-500/15 text-blue-700 dark:text-blue-300'
+                                        }`}>
+                                          {bType === 2 || (paperCount > 0 && theoryCount === 0) ? 'Paper Only' : (bType === 3 || bType === 4 || (paperCount > 0 && theoryCount > 0)) ? 'Theory & Paper' : 'Theory Only'}
+                                        </span>
+                                        <span className="text-xs font-bold text-slate-500 dark:text-slate-400">
+                                          {theoryCount} Theory • {paperCount} Paper
+                                        </span>
+                                      </div>
+                                    </div>
+
+                                    <div className="pt-3 border-t border-slate-100 dark:border-white/10 flex items-center justify-between gap-2 flex-wrap">
+                                      <div className="flex items-center gap-1.5 flex-wrap">
+                                        {batch.bundleOffer && (
+                                          <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-md bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20">
+                                            Bundle Offer
+                                          </span>
+                                        )}
+                                        {batch.installmentPlan && (
+                                          <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-md bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 border border-indigo-500/20">
+                                            Installments
+                                          </span>
+                                        )}
+                                      </div>
+                                      <span className="inline-flex items-center gap-1 text-xs font-black text-[#F26B25] ml-auto">
+                                        Select Intake <ArrowRight size={14} className="group-hover:translate-x-1 transition-transform" />
+                                      </span>
+                                    </div>
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                    );
+                })()}
+
+                {/* STEP 2: ASYMMETRIC BENTO CLASS FORMAT (THEORY VS PAPER) */}
+                {selectionLevel === 2 && selectedBatch && (() => {
+                    const counts = getBatchCourseCounts(selectedBatch);
+                    const streamLogo = selectedBusiness?.programme?.logo || selectedBusiness?.logo;
+                    const theoryPreview = Array.from(new Set(
+                      (selectedBatch.groups || [])
+                        .filter(g => parseInt(g.classType || 1, 10) === 1)
+                        .flatMap(g => (g.courses || []).filter(c => parseInt(c.courseType || 1, 10) !== 2).map(c => c.name))
+                    )).slice(0, 4);
+                    const paperPreview = Array.from(new Set(
+                      (selectedBatch.groups || [])
+                        .filter(g => parseInt(g.classType || 1, 10) === 2)
+                        .flatMap(g => (g.courses || []).filter(c => parseInt(c.courseType || 1, 10) === 2).map(c => c.name))
+                    )).slice(0, 4);
+
+                    return (
+                    <div className="space-y-5 w-full max-w-6xl mx-auto animate-fade-in">
+                      {/* Bento Context Header */}
+                      <div
+                        className="rounded-[26px] border border-blue-200/70 dark:border-white/10 p-5 sm:p-6 flex items-center gap-4 shadow-sm"
+                        style={{
+                          background: isDarkMode
+                            ? 'linear-gradient(135deg, #0D1830 0%, #0F2347 100%)'
+                            : 'linear-gradient(135deg, #EFF6FF 0%, #FFFFFF 55%, #FFF5EC 100%)'
+                        }}
+                      >
+                        <div className="w-14 h-14 rounded-2xl bg-white dark:bg-[#091022] border border-slate-200 dark:border-white/15 flex items-center justify-center shrink-0 overflow-hidden shadow-sm">
+                          {renderLogoMedia(selectedBatch.logo || streamLogo, '🎓', 'w-full h-full object-cover', 'text-3xl leading-none')}
+                        </div>
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="text-[10px] font-black uppercase tracking-widest text-[#F26B25]">Step 2 · Class Format</span>
+                            {selectedBatch.yearTitle && (
+                              <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-md bg-orange-500/10 text-[#F26B25]">
+                                {selectedBatch.yearTitle}
+                              </span>
+                            )}
+                          </div>
+                          <h2 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight truncate">
+                            {selectedBatch.name}
+                          </h2>
+                          <p className="text-xs text-slate-600 dark:text-slate-300 font-medium mt-0.5">
+                            Pick whether you want to enroll in Theory classes or timed Paper sessions
+                          </p>
+                        </div>
+                      </div>
+
+                      {/* Asymmetric 7 / 5 Bento Split */}
+                      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+                        {/* Left Featured Tile (7 cols): Theory Class */}
+                        <button
+                          type="button"
+                          onClick={() => handleClassTypeSelect('theory')}
+                          className="lg:col-span-7 group text-left rounded-[28px] bg-white dark:bg-[#0D1830] border border-slate-200 dark:border-white/10 hover:border-blue-500 dark:hover:border-blue-400 p-6 sm:p-8 shadow-sm hover:shadow-2xl transition-all duration-300 flex flex-col justify-between gap-6 cursor-pointer hover:-translate-y-1"
+                        >
+                          <div className="flex items-start justify-between gap-4">
+                            <div className="w-16 h-16 rounded-2xl bg-blue-500/15 text-blue-600 dark:text-blue-400 border border-blue-500/25 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+                              <BookOpen size={32} strokeWidth={1.8} />
+                            </div>
+                            <span className="px-3 py-1 rounded-full text-[11px] font-black uppercase tracking-wider bg-blue-500/15 text-blue-700 dark:text-blue-300 border border-blue-500/25">
+                              {counts.theoryCount} Subject{counts.theoryCount === 1 ? '' : 's'}
+                            </span>
+                          </div>
+
+                          <div className="space-y-3">
+                            <h3 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-300 transition-colors">
+                              Theory Class
+                            </h3>
+                            <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed font-medium">
+                              Full A/L syllabus lectures, structured unit notes, recordings, and guided concept coverage.
+                            </p>
+
+                            {theoryPreview.length > 0 && (
+                              <div className="flex flex-wrap gap-1.5 pt-2">
+                                {theoryPreview.map((sName, idx) => (
+                                  <span key={idx} className="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-[#091022] text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-white/10">
+                                    {sName}
+                                  </span>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+
+                          <div className="pt-4 border-t border-slate-100 dark:border-white/10 flex items-center justify-between">
+                            <span className="text-xs font-bold text-slate-500 dark:text-slate-400">Live &amp; On-Demand Syllabus</span>
+                            <span className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-blue-600 text-white text-xs font-black shadow-sm group-hover:bg-blue-500 transition-colors">
+                              Select Theory <ArrowRight size={14} />
+                            </span>
+                          </div>
+                        </button>
+
+                        {/* Right Stacked Column (5 cols): Paper Class + Perks Mini-Tile */}
+                        <div className="lg:col-span-5 flex flex-col gap-5">
+                          <button
+                            type="button"
+                            onClick={() => handleClassTypeSelect('paper')}
+                            className="flex-1 group text-left rounded-[28px] bg-white dark:bg-[#0D1830] border border-slate-200 dark:border-white/10 hover:border-amber-500 dark:hover:border-amber-400 p-6 shadow-sm hover:shadow-2xl transition-all duration-300 flex flex-col justify-between gap-4 cursor-pointer hover:-translate-y-1"
+                          >
+                            <div className="flex items-start justify-between gap-3">
+                              <div className="w-13 h-13 rounded-2xl bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/25 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+                                <FileSignature size={26} strokeWidth={1.8} />
+                              </div>
+                              <span className="px-3 py-1 rounded-full text-[11px] font-black uppercase tracking-wider bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/25">
+                                {counts.paperCount} Subject{counts.paperCount === 1 ? '' : 's'}
+                              </span>
+                            </div>
+
+                            <div className="space-y-2">
+                              <h3 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white group-hover:text-amber-600 dark:group-hover:text-amber-300 transition-colors">
+                                Paper Class
+                              </h3>
+                              <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed font-medium">
+                                Timed exam papers, structured marking discussions, and rank evaluations.
+                              </p>
+                              {paperPreview.length > 0 && (
+                                <div className="flex flex-wrap gap-1.5 pt-1">
+                                  {paperPreview.map((sName, idx) => (
+                                    <span key={idx} className="text-[11px] font-bold px-2.5 py-0.5 rounded-lg bg-slate-100 dark:bg-[#091022] text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-white/10">
+                                      {sName}
+                                    </span>
+                                  ))}
+                                </div>
+                              )}
+                            </div>
+
+                            <div className="pt-3 border-t border-slate-100 dark:border-white/10 flex items-center justify-between">
+                              <span className="text-xs font-bold text-slate-500 dark:text-slate-400">Exam Prep</span>
+                              <span className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-500 text-[#0E1A33] text-xs font-black shadow-sm">
+                                Select Paper <ArrowRight size={14} />
+                              </span>
+                            </div>
+                          </button>
+
+                          <div className="rounded-[22px] bg-slate-50 dark:bg-[#091022] border border-slate-200 dark:border-white/10 p-4 flex items-center justify-between gap-3">
+                            <div>
+                              <span className="block text-[10px] font-black uppercase tracking-widest text-slate-400">Intake Features</span>
+                              <span className="text-xs font-bold text-slate-800 dark:text-slate-200">
+                                {selectedBatch.bundleOffer ? 'Combo Bundle Discounts Active' : 'Flexible Monthly & Full Billing'}
+                              </span>
+                            </div>
+                            {selectedBatch.installmentPlan && (
+                              <span className="text-[10px] font-black uppercase px-2.5 py-1 rounded-lg bg-teal-500/15 text-teal-700 dark:text-[#45D9CF] border border-teal-500/25 shrink-0">
+                                Installments
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                    );
+                })()}
+
+                {/* STEP 3: ASYMMETRIC BENTO PAYMENT PLAN (ONE-TIME VS MONTHLY) */}
+                {selectionLevel === 3 && selectedBatch && (() => {
+                    const streamLogo = selectedBusiness?.programme?.logo || selectedBusiness?.logo;
+                    const targetType = selectedClassType === 'paper' ? 2 : 1;
+                    const monthlyGroups = (selectedBatch.groups || []).filter(g => g.type === 1 && parseInt(g.classType || 1, 10) === targetType);
+                    const fullGroups = (selectedBatch.groups || []).filter(g => g.type !== 1 && parseInt(g.classType || 1, 10) === targetType);
+
+                    return (
+                    <div className="space-y-5 w-full max-w-6xl mx-auto animate-fade-in">
+                      {/* Bento Context Strip */}
+                      <div
+                        className="rounded-[26px] border border-orange-200/70 dark:border-white/10 p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-sm"
+                        style={{
+                          background: isDarkMode
+                            ? 'linear-gradient(135deg, #0D1830 0%, #1F172A 100%)'
+                            : 'linear-gradient(135deg, #FFF3EA 0%, #FFFFFF 55%, #EFFCF9 100%)'
+                        }}
+                      >
+                        <div className="flex items-center gap-4 min-w-0">
+                          <div className="w-14 h-14 rounded-2xl bg-white dark:bg-[#091022] border border-slate-200 dark:border-white/15 flex items-center justify-center shrink-0 overflow-hidden shadow-sm">
+                            {renderLogoMedia(selectedBatch.logo || streamLogo, '🎓', 'w-full h-full object-cover', 'text-3xl leading-none')}
+                          </div>
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <span className="text-[10px] font-black uppercase tracking-widest text-[#F26B25]">Step 3 · Billing Mode</span>
+                              <span className={`text-[10px] font-black uppercase px-2 py-0.5 rounded-md ${selectedClassType === 'paper' ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300' : 'bg-blue-500/15 text-blue-700 dark:text-blue-300'}`}>
+                                {selectedClassType === 'paper' ? 'Paper Class' : 'Theory Class'}
+                              </span>
+                            </div>
+                            <h2 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight truncate">
+                              Choose Your Payment Plan
+                            </h2>
+                            <p className="text-xs text-slate-600 dark:text-slate-300 font-medium mt-0.5">
+                              Compare full-term bundle savings against flexible month-by-month billing
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Asymmetric 7 / 5 Bento Grid */}
+                      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+                        {/* Left Featured Tile (7 cols): One-Time / Full Package */}
+                        <button
+                          type="button"
+                          onClick={() => handlePaymentPlanSelect('full')}
+                          className="lg:col-span-7 group text-left rounded-[28px] bg-white dark:bg-[#0D1830] border border-slate-200 dark:border-white/10 hover:border-[#F26B25] p-6 sm:p-8 shadow-sm hover:shadow-2xl transition-all duration-300 flex flex-col justify-between gap-6 cursor-pointer hover:-translate-y-1"
+                        >
+                          <div className="flex items-start justify-between gap-3">
+                            <div className="w-16 h-16 rounded-2xl bg-orange-500/15 text-[#F26B25] border border-orange-500/25 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+                              <Wallet size={32} strokeWidth={1.8} />
+                            </div>
+                            <span className="px-3 py-1 rounded-full text-[11px] font-black uppercase tracking-wider bg-orange-500/15 text-[#F26B25] border border-orange-500/25">
+                              Best Value • {fullGroups.length} Option{fullGroups.length === 1 ? '' : 's'}
+                            </span>
+                          </div>
+
+                          <div className="space-y-3">
+                            <h3 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white group-hover:text-[#F26B25] transition-colors">
+                              One-Time Full Payment
+                            </h3>
+                            <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed font-medium">
+                              Unlock full programme access upfront with automatic subject combo discounts and split installments.
+                            </p>
+
+                            {(selectedBatch.bundleRulesList?.length > 0 || selectedBatch.installmentSchedule?.length > 0) && (
+                              <div className="flex flex-wrap gap-2 pt-2">
+                                {selectedBatch.bundleRulesList?.map((r, i) => (
+                                  <span key={i} className="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25">
+                                    {r.courseCount}+ Subjects → {r.packagePrice !== null ? `LKR ${Number(r.packagePrice).toLocaleString()}` : `LKR ${Number(r.pricePerCourse).toLocaleString()}/ea`}
+                                  </span>
+                                ))}
+                                {selectedBatch.installmentSchedule?.length > 0 && (
+                                  <span className="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 border border-indigo-500/25">
+                                    {selectedBatch.installmentSchedule.length} Installment Splits Available
+                                  </span>
+                                )}
+                              </div>
+                            )}
+                          </div>
+
+                          <div className="pt-4 border-t border-slate-100 dark:border-white/10 flex items-center justify-between">
+                            <span className="text-xs font-bold text-slate-500 dark:text-slate-400">
+                              {fullGroups.map(g => g.name).join(' • ') || 'Full Package'}
+                            </span>
+                            <span className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#F26B25] text-[#0E1A33] text-xs font-black shadow-sm group-hover:bg-[#ff7d3a] transition-colors">
+                              Select One-Time <ArrowRight size={14} />
+                            </span>
+                          </div>
+                        </button>
+
+                        {/* Right Stacked Column (5 cols): Monthly Payment Tile + Summary */}
+                        <div className="lg:col-span-5 flex flex-col gap-5">
+                          <button
+                            type="button"
+                            onClick={() => handlePaymentPlanSelect('monthly')}
+                            className="flex-1 group text-left rounded-[28px] bg-white dark:bg-[#0D1830] border border-slate-200 dark:border-white/10 hover:border-[#1DBDB3] p-6 shadow-sm hover:shadow-2xl transition-all duration-300 flex flex-col justify-between gap-4 cursor-pointer hover:-translate-y-1"
+                          >
+                            <div className="flex items-start justify-between gap-3">
+                              <div className="w-13 h-13 rounded-2xl bg-teal-500/15 text-[#1DBDB3] border border-teal-500/25 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+                                <CreditCard size={26} strokeWidth={1.8} />
+                              </div>
+                              <span className="px-3 py-1 rounded-full text-[11px] font-black uppercase tracking-wider bg-teal-500/15 text-teal-700 dark:text-[#45D9CF] border border-teal-500/25">
+                                {monthlyGroups.length} Month{monthlyGroups.length === 1 ? '' : 's'}
+                              </span>
+                            </div>
+
+                            <div className="space-y-2.5">
+                              <h3 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white group-hover:text-[#1DBDB3] transition-colors">
+                                Monthly Payment
+                              </h3>
+                              <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed font-medium">
+                                Pay month by month for the active subjects you need.
+                              </p>
+                              {monthlyGroups.length > 0 && (
+                                <div className="flex flex-wrap gap-1.5 pt-1">
+                                  {monthlyGroups.slice(0, 4).map((g, i) => (
+                                    <span key={i} className="text-[11px] font-bold px-2.5 py-0.5 rounded-lg bg-slate-100 dark:bg-[#091022] text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-white/10">
+                                      {g.name}
+                                    </span>
+                                  ))}
+                                </div>
+                              )}
+                            </div>
+
+                            <div className="pt-3 border-t border-slate-100 dark:border-white/10 flex items-center justify-between">
+                              <span className="text-xs font-bold text-slate-500 dark:text-slate-400">Pay As You Go</span>
+                              <span className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#1DBDB3] text-[#0E1A33] text-xs font-black shadow-sm">
+                                Select Monthly <ArrowRight size={14} />
+                              </span>
+                            </div>
+                          </button>
+
+                          <div className="rounded-[22px] bg-slate-50 dark:bg-[#091022] border border-slate-200 dark:border-white/10 p-4 flex items-center justify-between gap-3">
+                            <div>
+                              <span className="block text-[10px] font-black uppercase tracking-widest text-slate-400">Easy Enrollment</span>
+                              <span className="text-xs font-bold text-slate-800 dark:text-slate-200">
+                                Bank Slip Upload &amp; Instant Verification
+                              </span>
+                            </div>
+                            <CheckCircle size={18} className="text-emerald-500 shrink-0" />
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                    );
+                })()}
+
+                {/* STEP 4: BENTO SUBJECTS & CHECKOUT SCREEN */}
+                {selectionLevel === 4 && selectedBatch && (() => {
+                    const streamLogo = selectedBusiness?.programme?.logo || selectedBusiness?.logo;
                     const filteredGroups = getFilteredGroups();
                     const filteredCourses = getFilteredCourses();
                     const activeDiscount = getActiveDiscount();
@@ -1168,71 +1744,57 @@ const EnrollmentTab = ({ businesses, setActiveTab }) => {
                     };
 
                     return (
-                    <div className="space-y-5 w-full animate-fade-in">
-                      {/* 1. Compact Stream Identity + Year Filter Header */}
-                      <div className="rounded-3xl bg-slate-50 dark:bg-[#0D1830] border border-slate-200 dark:border-white/10 p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-sm">
+                    <div className="space-y-5 w-full max-w-6xl mx-auto animate-fade-in">
+                      {/* Bento Top Context Header */}
+                      <div
+                        className="rounded-[26px] border border-orange-200/70 dark:border-white/10 p-5 flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-sm"
+                        style={{
+                          background: isDarkMode
+                            ? 'linear-gradient(135deg, #0D1830 0%, #10203F 100%)'
+                            : 'linear-gradient(135deg, #FFF3EA 0%, #FFFFFF 55%, #EFFCF9 100%)'
+                        }}
+                      >
                         <div className="flex items-center gap-3.5 min-w-0">
-                          <div className="w-12 h-12 rounded-2xl bg-white dark:bg-[#091022] border border-slate-200 dark:border-white/10 flex items-center justify-center shrink-0 overflow-hidden shadow-sm">
-                            {renderLogoMedia(streamLogo, '🎓', 'w-full h-full object-cover', 'text-2xl leading-none')}
+                          <div className="w-13 h-13 rounded-2xl bg-white dark:bg-[#091022] border border-slate-200 dark:border-white/15 flex items-center justify-center shrink-0 overflow-hidden shadow-sm">
+                            {renderLogoMedia(selectedBatch.logo || streamLogo, '🎓', 'w-full h-full object-cover', 'text-2xl leading-none')}
                           </div>
                           <div className="min-w-0">
                             <div className="flex items-center gap-2 flex-wrap">
-                              <h2 className="text-lg sm:text-xl font-black text-slate-900 dark:text-white tracking-tight truncate">
-                                {selectedBusiness?.programme?.name || selectedBusiness?.name}
-                              </h2>
-                              <span className="text-[10px] font-black uppercase tracking-widest px-2.5 py-0.5 rounded-full bg-orange-500/10 text-[#F26B25] border border-orange-500/25">
-                                {allBatches.length} Intake{allBatches.length === 1 ? '' : 's'}
+                              <span className="text-[10px] font-black uppercase tracking-widest text-[#F26B25]">Step 4 · Subjects &amp; Checkout</span>
+                              <span className={`text-[10px] font-black uppercase px-2 py-0.5 rounded-md ${selectedClassType === 'paper' ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300' : 'bg-blue-500/15 text-blue-700 dark:text-blue-300'}`}>
+                                {selectedClassType === 'paper' ? 'Paper Class' : 'Theory Class'}
+                              </span>
+                              <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-md bg-teal-500/15 text-teal-700 dark:text-[#45D9CF]">
+                                {paymentPlan === 'full' ? 'One-Time' : 'Monthly'}
                               </span>
                             </div>
-                            <p className="text-xs text-slate-500 dark:text-slate-400 font-medium truncate mt-0.5">
-                              {selectedBusiness?.programme?.description || 'Choose academic year, intake, class mode & subjects below'}
-                            </p>
+                            <h2 className="text-lg sm:text-xl font-black text-slate-900 dark:text-white tracking-tight truncate">
+                              {selectedBatch.name}
+                            </h2>
                           </div>
                         </div>
 
-                        {/* Academic Year Switcher */}
-                        {years.length > 0 && (
-                          <div className="flex flex-wrap items-center gap-1.5 bg-white dark:bg-[#091022] p-1.5 rounded-2xl border border-slate-200 dark:border-white/10 shrink-0">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setSelectedYearId('all');
-                                if (!allBatches.some(b => b.id === selectedBatch?.id)) {
-                                  activateWorkspaceBatch(allBatches[0] || null);
-                                }
-                              }}
-                              className={`px-3 py-1.5 rounded-xl text-xs font-extrabold transition-all ${
-                                selectedYearId === 'all'
-                                  ? 'bg-[#F26B25] text-[#0E1A33] shadow-sm'
-                                  : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/10'
-                              }`}
-                            >
-                              All Years ({allBatches.length})
-                            </button>
-                            {years.map(year => {
-                              const countForYear = allBatches.filter(b => b.isCommon || String(b.yearId) === String(year.id)).length;
-                              const active = String(selectedYearId) === String(year.id);
+                        {/* Month / Package Chips */}
+                        {filteredGroups.length > 0 && (
+                          <div className="flex flex-wrap items-center gap-1.5 bg-white/90 dark:bg-[#091022] p-1.5 rounded-2xl border border-slate-200/80 dark:border-white/10 shrink-0">
+                            {filteredGroups.map(group => {
+                              const activeGroup = selectedGroup?.id === group.id;
                               return (
                                 <button
-                                  key={year.id}
+                                  key={group.id}
                                   type="button"
                                   onClick={() => {
-                                    setSelectedYearId(String(year.id));
-                                    const matching = allBatches.filter(b => b.isCommon || String(b.yearId) === String(year.id));
-                                    if (!matching.some(b => b.id === selectedBatch?.id)) {
-                                      activateWorkspaceBatch(matching[0] || null);
-                                    }
+                                    setSelectedGroup(group);
+                                    setSelectedSubjects([]);
+                                    setUpgradeTrack(paymentPlan === 'monthly' ? 'monthly' : 'full');
                                   }}
-                                  className={`px-3 py-1.5 rounded-xl text-xs font-extrabold transition-all flex items-center gap-1.5 ${
-                                    active
+                                  className={`px-3.5 py-1.5 rounded-xl text-xs font-extrabold transition-all ${
+                                    activeGroup
                                       ? 'bg-[#F26B25] text-[#0E1A33] shadow-sm'
-                                      : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/10'
+                                      : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/10'
                                   }`}
                                 >
-                                  <span>{year.title}</span>
-                                  <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-black ${active ? 'bg-[#0E1A33] text-white' : 'bg-slate-100 dark:bg-white/10 text-slate-500 dark:text-slate-300'}`}>
-                                    {countForYear}
-                                  </span>
+                                  {group.name}
                                 </button>
                               );
                             })}
@@ -1240,464 +1802,258 @@ const EnrollmentTab = ({ businesses, setActiveTab }) => {
                         )}
                       </div>
 
-                      {activeYear?.note && (
-                        <div className="flex items-start gap-2.5 px-4 py-3 rounded-2xl bg-teal-50 dark:bg-[#1DBDB3]/10 border border-teal-200 dark:border-[#1DBDB3]/30 text-xs text-teal-900 dark:text-[#45D9CF]">
-                          <Info size={16} className="shrink-0 mt-0.5" />
-                          <span className="font-medium leading-relaxed">{activeYear.note}</span>
-                        </div>
-                      )}
-
-                      {/* 2. Intake Selector Cards (Real Logo + Compact Grid) */}
-                      {visibleBatches.length === 0 ? (
-                        <div className="text-center py-12 px-6 bg-slate-50 dark:bg-[#0D1830] rounded-3xl border border-slate-200 dark:border-white/10 space-y-3">
-                          <div className="w-12 h-12 mx-auto rounded-2xl bg-orange-500/10 text-[#F26B25] flex items-center justify-center border border-orange-500/20">
-                            <BookOpen size={24} />
-                          </div>
-                          <h4 className="text-base font-extrabold text-slate-900 dark:text-white">
-                            {selectedYearId !== 'all' ? 'No Intakes for Selected Year' : 'No Active Intakes Published Yet'}
-                          </h4>
-                          <p className="text-xs text-slate-500 dark:text-slate-400">
-                            {selectedYearId !== 'all' ? 'Switch back to All Years to browse available intakes.' : 'Intakes published in ERP Academic will appear here.'}
-                          </p>
-                          {selectedYearId !== 'all' && (
-                            <button
-                              type="button"
-                              onClick={() => { setSelectedYearId('all'); activateWorkspaceBatch(allBatches[0] || null); }}
-                              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#F26B25] text-[#0E1A33] text-xs font-extrabold shadow-sm"
-                            >
-                              View All Years
-                            </button>
+                      <div className="grid grid-cols-1 lg:grid-cols-[1fr_345px] gap-6 items-start">
+                        <div className="space-y-4 min-w-0">
+                          {showStreamFilter && (
+                            <div className="flex items-center gap-2 flex-wrap bg-slate-50 dark:bg-[#0D1830] p-3 rounded-2xl border border-slate-200 dark:border-white/10">
+                              <span className="text-[10px] font-black uppercase tracking-widest text-slate-500 dark:text-slate-400 mr-1">Stream:</span>
+                              {availableStreams.map(stream => (
+                                <button
+                                  key={stream}
+                                  type="button"
+                                  onClick={() => { setActiveStream(stream); setSelectedSubjects([]); }}
+                                  className={`px-3 py-1 rounded-lg text-xs font-bold border transition-all ${
+                                    activeStream === stream
+                                      ? 'bg-[#F26B25] text-[#0E1A33] border-[#F26B25]'
+                                      : 'bg-white dark:bg-[#091022] text-slate-600 dark:text-slate-300 border-slate-200 dark:border-white/10'
+                                  }`}
+                                >
+                                  {stream}
+                                </button>
+                              ))}
+                            </div>
                           )}
-                        </div>
-                      ) : (
-                        <>
-                          <div>
-                            <div className="flex items-center justify-between mb-2.5 px-1">
-                              <span className="text-[11px] font-extrabold uppercase tracking-widest text-slate-500 dark:text-slate-400">
-                                Available Intakes ({visibleBatches.length})
-                              </span>
-                            </div>
-                            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
-                              {visibleBatches.map(batch => {
-                                const isSelected = selectedBatch?.id === batch.id;
-                                const { theoryCount, paperCount } = getBatchCourseCounts(batch);
-                                return (
-                                  <button
-                                    key={batch.id}
-                                    type="button"
-                                    onClick={() => activateWorkspaceBatch(batch)}
-                                    className={`text-left rounded-2xl p-3.5 border transition-all flex items-center gap-3.5 cursor-pointer ${
-                                      isSelected
-                                        ? 'bg-orange-50/80 dark:bg-[#F26B25]/12 border-[#F26B25] ring-1 ring-[#F26B25]/40 shadow-md'
-                                        : 'bg-white dark:bg-[#0D1830] border-slate-200 dark:border-white/10 hover:border-[#F26B25]/50 shadow-sm'
-                                    }`}
-                                  >
-                                    <div className="w-14 h-14 rounded-2xl bg-slate-100 dark:bg-[#091022] border border-slate-200 dark:border-white/10 flex items-center justify-center shrink-0 overflow-hidden shadow-sm">
-                                      {renderLogoMedia(batch.logo || streamLogo, '🎓', 'w-full h-full object-cover', 'text-2xl leading-none')}
-                                    </div>
-                                    <div className="min-w-0 flex-1">
-                                      <div className="flex items-center gap-1.5 flex-wrap mb-1">
-                                        {(batch.yearTitle || batch.isCommon) && (
-                                          <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-md bg-orange-500/15 text-[#F26B25]">
-                                            {batch.isCommon ? 'Common' : batch.yearTitle}
-                                          </span>
-                                        )}
-                                        <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400">
-                                          {theoryCount + paperCount} Subject{theoryCount + paperCount === 1 ? '' : 's'}
-                                        </span>
-                                      </div>
-                                      <p className="font-extrabold text-sm text-slate-900 dark:text-white truncate">{batch.name}</p>
-                                      <div className="flex items-center gap-1.5 mt-1 flex-wrap">
-                                        {batch.bundleOffer && (
-                                          <span className="text-[9px] font-extrabold px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20">
-                                            Bundle
-                                          </span>
-                                        )}
-                                        {batch.installmentPlan && (
-                                          <span className="text-[9px] font-extrabold px-1.5 py-0.5 rounded bg-teal-500/10 text-teal-700 dark:text-[#45D9CF] border border-teal-500/20">
-                                            Installments
-                                          </span>
-                                        )}
-                                      </div>
-                                    </div>
-                                  </button>
-                                );
-                              })}
-                            </div>
-                          </div>
 
-                          {/* 3. Main Workspace Split: Left Controls & Subject Grid | Right Enrollment Pass */}
-                          {selectedBatch && (
-                            <div className="grid grid-cols-1 lg:grid-cols-[1fr_340px] gap-6 items-start">
-                              <div className="space-y-5 min-w-0">
-                                {/* Inline Mode Switchers Bar (Replaces Level 2 & Level 3 banners) */}
-                                <div className="rounded-2xl bg-slate-50 dark:bg-[#0D1830] border border-slate-200 dark:border-white/10 p-4 space-y-3.5">
-                                  <div className="flex flex-wrap items-center justify-between gap-3">
-                                    {/* Theory vs Paper Segmented Switch */}
-                                    <div className="flex items-center gap-2 flex-wrap">
-                                      <span className="text-[10px] font-black uppercase tracking-widest text-slate-500 dark:text-slate-400">Class Mode</span>
-                                      <div className="inline-flex p-1 rounded-xl bg-white dark:bg-[#091022] border border-slate-200 dark:border-white/10 gap-1">
-                                        <button
-                                          type="button"
-                                          disabled={!hasTheoryForBatch}
-                                          onClick={() => handleClassTypeSelect('theory')}
-                                          className={`px-3 py-1.5 rounded-lg text-xs font-extrabold flex items-center gap-1.5 transition-all ${
-                                            selectedClassType === 'theory'
-                                              ? 'bg-blue-600 text-white shadow-sm'
-                                              : hasTheoryForBatch
-                                                ? 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/10'
-                                                : 'text-slate-400 dark:text-slate-600 opacity-50 cursor-not-allowed'
-                                          }`}
-                                        >
-                                          <BookOpen size={13} /> Theory ({batchCounts.theoryCount})
-                                        </button>
-                                        <button
-                                          type="button"
-                                          disabled={!hasPaperForBatch}
-                                          onClick={() => handleClassTypeSelect('paper')}
-                                          className={`px-3 py-1.5 rounded-lg text-xs font-extrabold flex items-center gap-1.5 transition-all ${
-                                            selectedClassType === 'paper'
-                                              ? 'bg-amber-500 text-[#0E1A33] shadow-sm'
-                                              : hasPaperForBatch
-                                                ? 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/10'
-                                                : 'text-slate-400 dark:text-slate-600 opacity-50 cursor-not-allowed'
-                                          }`}
-                                        >
-                                          <FileSignature size={13} /> Paper ({batchCounts.paperCount})
-                                        </button>
-                                      </div>
-                                    </div>
-
-                                    {/* Monthly vs Full Payment Segmented Switch */}
-                                    {(hasMonthlyOption || hasFullOption) && (
-                                      <div className="flex items-center gap-2 flex-wrap">
-                                        <span className="text-[10px] font-black uppercase tracking-widest text-slate-500 dark:text-slate-400">Billing</span>
-                                        <div className="inline-flex p-1 rounded-xl bg-white dark:bg-[#091022] border border-slate-200 dark:border-white/10 gap-1">
-                                          {hasMonthlyOption && (
-                                            <button
-                                              type="button"
-                                              onClick={() => handlePaymentPlanSwitch('monthly')}
-                                              className={`px-3 py-1.5 rounded-lg text-xs font-extrabold flex items-center gap-1.5 transition-all ${
-                                                paymentPlan === 'monthly'
-                                                  ? 'bg-[#1DBDB3] text-[#0E1A33] shadow-sm'
-                                                  : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/10'
-                                              }`}
-                                            >
-                                              <CreditCard size={13} /> Monthly
-                                            </button>
-                                          )}
-                                          {hasFullOption && (
-                                            <button
-                                              type="button"
-                                              onClick={() => handlePaymentPlanSwitch('full')}
-                                              className={`px-3 py-1.5 rounded-lg text-xs font-extrabold flex items-center gap-1.5 transition-all ${
-                                                paymentPlan === 'full'
-                                                  ? 'bg-[#F26B25] text-[#0E1A33] shadow-sm'
-                                                  : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/10'
-                                              }`}
-                                            >
-                                              <Wallet size={13} /> Full Payment
-                                            </button>
-                                          )}
-                                        </div>
-                                      </div>
-                                    )}
+                          {/* ERP Bundle & Installment Perks Bar */}
+                          {(selectedBatch.bundleRulesList?.length > 0 || (selectedBatch.installmentSchedule?.length > 0 && paymentPlan === 'full')) && (
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                              {selectedBatch.bundleRulesList?.length > 0 && (
+                                <div className="rounded-2xl bg-emerald-50/70 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/25 p-3.5 flex items-start gap-3">
+                                  <div className="w-9 h-9 rounded-xl bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 flex items-center justify-center shrink-0">
+                                    <Tag size={17} />
                                   </div>
-
-                                  {/* Payment Groups / Month Chips */}
-                                  {filteredGroups.length > 0 && (
-                                    <div className="pt-2.5 border-t border-slate-200 dark:border-white/10 flex items-center gap-2 flex-wrap">
-                                      <span className="text-[10px] font-black uppercase tracking-widest text-slate-500 dark:text-slate-400 mr-1">
-                                        {paymentPlan === 'monthly' ? 'Select Month:' : 'Select Package:'}
-                                      </span>
-                                      {filteredGroups.map(group => {
-                                        const activeGroup = selectedGroup?.id === group.id;
-                                        return (
-                                          <button
-                                            key={group.id}
-                                            type="button"
-                                            onClick={() => {
-                                              setSelectedGroup(group);
-                                              setSelectedSubjects([]);
-                                              setUpgradeTrack(paymentPlan === 'monthly' ? 'monthly' : 'full');
-                                            }}
-                                            className={`px-3.5 py-1.5 rounded-xl text-xs font-extrabold border transition-all ${
-                                              activeGroup
-                                                ? 'bg-[#F26B25] text-[#0E1A33] border-[#F26B25] shadow-sm'
-                                                : 'bg-white dark:bg-[#091022] text-slate-700 dark:text-slate-200 border-slate-200 dark:border-white/15 hover:border-[#F26B25]/50'
-                                            }`}
-                                          >
-                                            {group.name}
-                                          </button>
-                                        );
-                                      })}
-                                    </div>
-                                  )}
-
-                                  {/* Optional Stream Filter */}
-                                  {showStreamFilter && (
-                                    <div className="pt-2.5 border-t border-slate-200 dark:border-white/10 flex items-center gap-2 flex-wrap">
-                                      <span className="text-[10px] font-black uppercase tracking-widest text-slate-500 dark:text-slate-400 mr-1">Filter:</span>
-                                      {availableStreams.map(stream => (
-                                        <button
-                                          key={stream}
-                                          type="button"
-                                          onClick={() => { setActiveStream(stream); setSelectedSubjects([]); }}
-                                          className={`px-3 py-1 rounded-lg text-xs font-bold border transition-all ${
-                                            activeStream === stream
-                                              ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900 border-transparent'
-                                              : 'bg-white dark:bg-[#091022] text-slate-600 dark:text-slate-300 border-slate-200 dark:border-white/10'
-                                          }`}
-                                        >
-                                          {stream}
-                                        </button>
+                                  <div className="min-w-0">
+                                    <p className="text-xs font-extrabold text-emerald-900 dark:text-emerald-200">Bundle Combo Savings Active</p>
+                                    <div className="flex flex-wrap gap-1.5 mt-1.5">
+                                      {selectedBatch.bundleRulesList.map((r, idx) => (
+                                        <span key={idx} className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-white dark:bg-[#091022] text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/25">
+                                          {r.courseCount}+ Subjects → {r.packagePrice !== null ? `LKR ${Number(r.packagePrice).toLocaleString()} total` : `LKR ${Number(r.pricePerCourse).toLocaleString()} each`}
+                                        </span>
                                       ))}
                                     </div>
-                                  )}
+                                  </div>
                                 </div>
-
-                                {/* ERP Bundle & Installment Perks Bar */}
-                                {(selectedBatch.bundleRulesList?.length > 0 || (selectedBatch.installmentSchedule?.length > 0 && paymentPlan === 'full')) && (
-                                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                                    {selectedBatch.bundleRulesList?.length > 0 && (
-                                      <div className="rounded-2xl bg-emerald-50/70 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/25 p-3.5 flex items-start gap-3">
-                                        <div className="w-9 h-9 rounded-xl bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 flex items-center justify-center shrink-0">
-                                          <Tag size={17} />
-                                        </div>
-                                        <div className="min-w-0">
-                                          <p className="text-xs font-extrabold text-emerald-900 dark:text-emerald-200">Bundle Combo Savings Active</p>
-                                          <div className="flex flex-wrap gap-1.5 mt-1.5">
-                                            {selectedBatch.bundleRulesList.map((r, idx) => (
-                                              <span key={idx} className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-white dark:bg-[#091022] text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/25">
-                                                {r.courseCount}+ Subjects → {r.packagePrice !== null ? `LKR ${Number(r.packagePrice).toLocaleString()} total` : `LKR ${Number(r.pricePerCourse).toLocaleString()} each`}
-                                              </span>
-                                            ))}
-                                          </div>
-                                        </div>
-                                      </div>
-                                    )}
-                                    {selectedBatch.installmentSchedule?.length > 0 && paymentPlan === 'full' && (
-                                      <div className="rounded-2xl bg-teal-50/70 dark:bg-[#1DBDB3]/10 border border-teal-200 dark:border-[#1DBDB3]/25 p-3.5 flex items-start gap-3">
-                                        <div className="w-9 h-9 rounded-xl bg-teal-500/15 text-teal-700 dark:text-[#45D9CF] flex items-center justify-center shrink-0">
-                                          <CreditCard size={17} />
-                                        </div>
-                                        <div className="min-w-0">
-                                          <p className="text-xs font-extrabold text-teal-900 dark:text-[#45D9CF]">Installments Available ({selectedBatch.installmentSchedule.length} Splits)</p>
-                                          <div className="flex flex-wrap gap-1.5 mt-1.5">
-                                            {selectedBatch.installmentSchedule.map((st, idx) => (
-                                              <span key={idx} className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-white dark:bg-[#091022] text-teal-800 dark:text-slate-200 border border-teal-200 dark:border-white/10">
-                                                P{st.step}: LKR {Number(st.amount).toLocaleString()}
-                                              </span>
-                                            ))}
-                                          </div>
-                                        </div>
-                                      </div>
-                                    )}
+                              )}
+                              {selectedBatch.installmentSchedule?.length > 0 && paymentPlan === 'full' && (
+                                <div className="rounded-2xl bg-teal-50/70 dark:bg-[#1DBDB3]/10 border border-teal-200 dark:border-[#1DBDB3]/25 p-3.5 flex items-start gap-3">
+                                  <div className="w-9 h-9 rounded-xl bg-teal-500/15 text-teal-700 dark:text-[#45D9CF] flex items-center justify-center shrink-0">
+                                    <CreditCard size={17} />
                                   </div>
-                                )}
-
-                                {/* Modular 2-Column Subject Grid */}
-                                {filteredGroups.length === 0 || !selectedGroup ? (
-                                  <div className="text-center py-12 px-6 bg-slate-50 dark:bg-[#0D1830] rounded-3xl border border-slate-200 dark:border-white/10">
-                                    <BookOpen size={32} className="mx-auto text-slate-400 mb-3" />
-                                    <h4 className="text-base font-extrabold text-slate-900 dark:text-white">No Payment Groups for This Mode Yet</h4>
-                                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">Try switching between Theory / Paper or Monthly / Full Payment above.</p>
-                                  </div>
-                                ) : filteredCourses.length === 0 ? (
-                                  <div className="text-center py-12 px-6 bg-slate-50 dark:bg-[#0D1830] rounded-3xl border border-slate-200 dark:border-white/10">
-                                    <p className="text-sm font-bold text-slate-500 dark:text-slate-400">No subjects published under {selectedGroup.name} yet.</p>
-                                  </div>
-                                ) : (
-                                  <div className="space-y-3 pb-24 lg:pb-2">
-                                    <div className="flex items-center justify-between px-1">
-                                      <h4 className="text-xs font-extrabold uppercase tracking-widest text-slate-500 dark:text-slate-400">
-                                        Select Subjects ({filteredCourses.length})
-                                      </h4>
-                                      <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
-                                        Group: <strong className="text-slate-900 dark:text-white">{selectedGroup.name}</strong>
-                                      </span>
-                                    </div>
-
-                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-                                      {filteredCourses.map(course => {
-                                        const isAlreadyPaid = paymentPlan === 'monthly'
-                                          ? (groupPaidSubjects[selectedGroup.id]?.includes(course.id) || fullPaidSubjects.includes(course.id))
-                                          : fullPaidSubjects.includes(course.id);
-                                        const isChecked = selectedSubjects.includes(course.id);
-                                        const cPrice = getCourseUnitPrice(course);
-                                        const courseImage = getCourseImgVal(course);
-
-                                        return (
-                                          <label
-                                            key={course.id}
-                                            className={`rounded-2xl p-4 border transition-all flex flex-col justify-between gap-3 shadow-sm ${
-                                              isAlreadyPaid
-                                                ? 'opacity-60 cursor-not-allowed bg-slate-100 dark:bg-[#091022] border-slate-200 dark:border-white/10'
-                                                : isChecked
-                                                  ? 'bg-orange-50/75 dark:bg-[#F26B25]/10 border-[#F26B25] ring-1 ring-[#F26B25]/40 cursor-pointer shadow-md'
-                                                  : 'bg-white dark:bg-[#0D1830] border-slate-200 dark:border-white/10 hover:border-[#F26B25]/50 cursor-pointer'
-                                            }`}
-                                          >
-                                            <div className="flex items-start justify-between gap-3">
-                                              <div className="min-w-0 flex-1">
-                                                <div className="flex items-center gap-1.5 flex-wrap mb-1.5">
-                                                  {course.code && (
-                                                    <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-md bg-orange-500/10 text-[#F26B25] border border-orange-500/20">
-                                                      {course.code}
-                                                    </span>
-                                                  )}
-                                                  <span className={`text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-md ${
-                                                    parseInt(course.courseType || 1, 10) === 2
-                                                      ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
-                                                      : 'bg-blue-500/15 text-blue-700 dark:text-blue-300'
-                                                  }`}>
-                                                    {parseInt(course.courseType || 1, 10) === 2 ? 'Paper' : 'Theory'}
-                                                  </span>
-                                                  {course.sendTute && (
-                                                    <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-md bg-teal-500/10 text-teal-700 dark:text-[#45D9CF]">
-                                                      Tute Included
-                                                    </span>
-                                                  )}
-                                                </div>
-                                                <h5 className="font-extrabold text-base text-slate-900 dark:text-white leading-snug">{course.name}</h5>
-                                                {course.description && (
-                                                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 line-clamp-2">{course.description}</p>
-                                                )}
-                                              </div>
-
-                                              <div className="relative flex items-center justify-center shrink-0 mt-0.5">
-                                                <input
-                                                  type="checkbox"
-                                                  disabled={isAlreadyPaid}
-                                                  className="w-5 h-5 rounded-md border-2 border-slate-300 dark:border-white/30 bg-white dark:bg-[#091022] appearance-none checked:bg-[#F26B25] checked:border-transparent cursor-pointer disabled:opacity-50"
-                                                  checked={isChecked}
-                                                  onChange={() => setSelectedSubjects(prev => prev.includes(course.id) ? prev.filter(id => id !== course.id) : [...prev, course.id])}
-                                                />
-                                                {isChecked && <CheckCircle size={14} className="absolute text-[#0E1A33] pointer-events-none" strokeWidth={3} />}
-                                              </div>
-                                            </div>
-
-                                            <div className="pt-3 border-t border-slate-100 dark:border-white/10 flex items-center justify-between gap-2">
-                                              <div className="flex items-center gap-2.5 min-w-0">
-                                                <div className="w-9 h-9 rounded-xl bg-slate-100 dark:bg-[#091022] border border-slate-200 dark:border-white/10 flex items-center justify-center shrink-0 overflow-hidden">
-                                                  {courseImage ? renderLogoMedia(courseImage, '👨‍🏫', 'w-full h-full object-cover', 'text-lg leading-none') : <User size={16} className="text-slate-500 dark:text-slate-400" />}
-                                                </div>
-                                                <div className="min-w-0">
-                                                  <p className="text-xs font-bold text-slate-800 dark:text-white truncate">{course.lecturerName || 'TBA'}</p>
-                                                  {course.lecturerTitle && (
-                                                    <p className="text-[10px] text-slate-500 dark:text-slate-400 truncate">{course.lecturerTitle}</p>
-                                                  )}
-                                                </div>
-                                              </div>
-
-                                              <div className="text-right shrink-0">
-                                                {isAlreadyPaid ? (
-                                                  <span className="text-[11px] font-black text-emerald-600 dark:text-emerald-400 uppercase flex items-center gap-1">
-                                                    <CheckCircle size={12} /> Enrolled
-                                                  </span>
-                                                ) : activeDiscount && activeDiscount.newPricePerCourse !== null && isChecked && !course.isDiscountExcluded ? (
-                                                  <>
-                                                    <span className="block text-[10px] line-through text-slate-400">LKR {cPrice.toLocaleString()}</span>
-                                                    <span className="block text-sm font-black text-emerald-600 dark:text-emerald-400">LKR {Number(activeDiscount.newPricePerCourse).toLocaleString()}</span>
-                                                  </>
-                                                ) : (
-                                                  <span className="text-sm font-black text-[#F26B25]">LKR {cPrice.toLocaleString()}</span>
-                                                )}
-                                              </div>
-                                            </div>
-                                          </label>
-                                        );
-                                      })}
+                                  <div className="min-w-0">
+                                    <p className="text-xs font-extrabold text-teal-900 dark:text-[#45D9CF]">Installments Available ({selectedBatch.installmentSchedule.length} Splits)</p>
+                                    <div className="flex flex-wrap gap-1.5 mt-1.5">
+                                      {selectedBatch.installmentSchedule.map((st, idx) => (
+                                        <span key={idx} className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-white dark:bg-[#091022] text-teal-800 dark:text-slate-200 border border-teal-200 dark:border-white/10">
+                                          P{st.step}: LKR {Number(st.amount).toLocaleString()}
+                                        </span>
+                                      ))}
                                     </div>
                                   </div>
-                                )}
-                              </div>
+                                </div>
+                              )}
+                            </div>
+                          )}
 
-                              {/* Right Sticky Checkout Dock — SM48 Enrollment Pass */}
-                              <div className="fixed bottom-0 left-0 right-0 z-40 lg:sticky lg:top-4 shrink-0">
-                                <div className="bg-white dark:bg-[#0D1830] border-t lg:border border-slate-200 dark:border-white/15 lg:rounded-3xl p-4 lg:p-5 shadow-xl">
-                                  <div className="hidden lg:block space-y-4">
-                                    <div className="flex items-center gap-3 pb-3.5 border-b border-slate-200 dark:border-white/10">
-                                      <div className="w-10 h-10 rounded-xl bg-slate-100 dark:bg-[#091022] border border-slate-200 dark:border-white/10 flex items-center justify-center shrink-0 overflow-hidden">
-                                        {renderLogoMedia(selectedBatch.logo || streamLogo, '🎓', 'w-full h-full object-cover', 'text-lg leading-none')}
-                                      </div>
-                                      <div className="min-w-0">
-                                        <p className="text-[10px] font-black uppercase tracking-widest text-[#F26B25]">Enrollment Pass</p>
-                                        <p className="text-sm font-extrabold text-slate-900 dark:text-white truncate">{selectedBatch.name}</p>
-                                      </div>
-                                    </div>
+                          {/* Subject Bento Cards */}
+                          {filteredGroups.length === 0 || !selectedGroup ? (
+                            <div className="text-center py-12 px-6 bg-slate-50 dark:bg-[#0D1830] rounded-3xl border border-slate-200 dark:border-white/10">
+                              <BookOpen size={32} className="mx-auto text-slate-400 mb-3" />
+                              <h4 className="text-base font-extrabold text-slate-900 dark:text-white">No Payment Groups Configured Yet</h4>
+                              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">Payment groups for this mode have not been published yet.</p>
+                            </div>
+                          ) : filteredCourses.length === 0 ? (
+                            <div className="text-center py-12 px-6 bg-slate-50 dark:bg-[#0D1830] rounded-3xl border border-slate-200 dark:border-white/10">
+                              <p className="text-sm font-bold text-slate-500 dark:text-slate-400">No subjects published under {selectedGroup.name} yet.</p>
+                            </div>
+                          ) : (
+                            <div className="space-y-3 pb-24 lg:pb-2">
+                              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                {filteredCourses.map(course => {
+                                  const isAlreadyPaid = paymentPlan === 'monthly'
+                                    ? (groupPaidSubjects[selectedGroup.id]?.includes(course.id) || fullPaidSubjects.includes(course.id))
+                                    : fullPaidSubjects.includes(course.id);
+                                  const isChecked = selectedSubjects.includes(course.id);
+                                  const cPrice = getCourseUnitPrice(course);
+                                  const courseImage = getCourseImgVal(course);
 
-                                    <div className="grid grid-cols-2 gap-2 text-[11px]">
-                                      <div className="bg-slate-50 dark:bg-[#091022] p-2.5 rounded-xl border border-slate-200 dark:border-white/10">
-                                        <span className="block text-slate-400 font-bold uppercase text-[9px]">Class Mode</span>
-                                        <span className="font-extrabold text-slate-900 dark:text-white">{selectedClassType === 'paper' ? 'Paper Class' : 'Theory Class'}</span>
-                                      </div>
-                                      <div className="bg-slate-50 dark:bg-[#091022] p-2.5 rounded-xl border border-slate-200 dark:border-white/10">
-                                        <span className="block text-slate-400 font-bold uppercase text-[9px]">Billing</span>
-                                        <span className="font-extrabold text-slate-900 dark:text-white truncate block">{selectedGroup?.name || (paymentPlan === 'full' ? 'Full Payment' : 'Monthly')}</span>
-                                      </div>
-                                    </div>
-
-                                    {selectedCourseObjs.length === 0 ? (
-                                      <div className="py-5 px-3 rounded-2xl bg-slate-50 dark:bg-[#091022] border border-dashed border-slate-300 dark:border-white/15 text-center">
-                                        <p className="text-xs font-bold text-slate-500 dark:text-slate-400">Pick 1 or more subjects on the left to calculate fees</p>
-                                      </div>
-                                    ) : (
-                                      <div className="space-y-2 max-h-48 overflow-y-auto pr-1 custom-scrollbar">
-                                        {selectedCourseObjs.map(c => (
-                                          <div key={c.id} className="flex items-center justify-between gap-2 text-xs bg-slate-50 dark:bg-[#091022] px-3 py-2 rounded-xl border border-slate-200 dark:border-white/10">
-                                            <span className="font-bold text-slate-800 dark:text-white truncate">{c.name}</span>
-                                            <div className="flex items-center gap-2 shrink-0">
-                                              <span className="font-extrabold text-[#F26B25]">LKR {getCourseUnitPrice(c).toLocaleString()}</span>
-                                              <button
-                                                type="button"
-                                                onClick={() => setSelectedSubjects(prev => prev.filter(id => id !== c.id))}
-                                                className="text-slate-400 hover:text-rose-500"
-                                                aria-label={`Remove ${c.name}`}
-                                              >
-                                                <X size={13} />
-                                              </button>
-                                            </div>
-                                          </div>
-                                        ))}
-                                      </div>
-                                    )}
-                                  </div>
-
-                                  <div className="flex flex-row lg:flex-col items-center lg:items-stretch justify-between gap-4 lg:mt-4 lg:pt-4 lg:border-t border-slate-200 dark:border-white/10">
-                                    <div>
-                                      <span className="block text-[10px] text-slate-500 dark:text-slate-400 uppercase font-extrabold tracking-widest">
-                                        Total Payable ({selectedSubjects.length} Selected)
-                                      </span>
-                                      <span className="block text-xl lg:text-2xl font-black text-slate-900 dark:text-white mt-0.5">
-                                        LKR {getFinalPayable().toFixed(2)}
-                                      </span>
-                                      {activeDiscount && selectedSubjects.length > 0 && (
-                                        <p className="text-[11px] font-extrabold text-emerald-600 dark:text-emerald-400 flex items-center gap-1 mt-0.5">
-                                          <Tag size={11} /> Bundle Saved LKR {(getOriginalTotal() - calculateTotal()).toFixed(2)}
-                                        </p>
-                                      )}
-                                      {selectedSubjects.length > 0 && walletBalance > 0 && (
-                                        <p className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400 mt-0.5">Wallet Applied: -LKR {walletBalance.toFixed(2)}</p>
-                                      )}
-                                    </div>
-
-                                    <button
-                                      type="button"
-                                      onClick={handleProceedToPay}
-                                      disabled={selectedSubjects.length === 0}
-                                      className="bg-[#F26B25] hover:bg-[#ff7d3a] disabled:opacity-45 disabled:cursor-not-allowed text-[#0E1A33] font-black py-3 lg:py-3.5 px-6 rounded-xl flex justify-center items-center gap-1.5 transition-colors text-xs uppercase tracking-widest shadow-md whitespace-nowrap"
+                                  return (
+                                    <label
+                                      key={course.id}
+                                      className={`rounded-[22px] p-4 sm:p-5 border transition-all flex flex-col justify-between gap-3.5 shadow-sm ${
+                                        isAlreadyPaid
+                                          ? 'opacity-60 cursor-not-allowed bg-slate-100 dark:bg-[#091022] border-slate-200 dark:border-white/10'
+                                          : isChecked
+                                            ? 'bg-orange-50/80 dark:bg-[#F26B25]/10 border-[#F26B25] ring-1 ring-[#F26B25]/40 cursor-pointer shadow-md'
+                                            : 'bg-white dark:bg-[#0D1830] border-slate-200 dark:border-white/10 hover:border-[#F26B25]/50 cursor-pointer'
+                                      }`}
                                     >
-                                      <span>Enroll Now</span>
-                                      <ChevronRight size={16} />
-                                    </button>
-                                  </div>
-                                </div>
+                                      <div className="flex items-start justify-between gap-3">
+                                        <div className="min-w-0 flex-1">
+                                          <div className="flex items-center gap-1.5 flex-wrap mb-1.5">
+                                            {course.code && (
+                                              <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-md bg-orange-500/10 text-[#F26B25] border border-orange-500/20">
+                                                {course.code}
+                                              </span>
+                                            )}
+                                            <span className={`text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-md ${
+                                              parseInt(course.courseType || 1, 10) === 2
+                                                ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                                                : 'bg-blue-500/15 text-blue-700 dark:text-blue-300'
+                                            }`}>
+                                              {parseInt(course.courseType || 1, 10) === 2 ? 'Paper' : 'Theory'}
+                                            </span>
+                                            {course.sendTute && (
+                                              <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-md bg-teal-500/10 text-teal-700 dark:text-[#45D9CF]">
+                                                Tute Included
+                                              </span>
+                                            )}
+                                          </div>
+                                          <h5 className="font-extrabold text-base text-slate-900 dark:text-white leading-snug">{course.name}</h5>
+                                          {course.description && (
+                                            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 line-clamp-2">{course.description}</p>
+                                          )}
+                                        </div>
+
+                                        <div className="relative flex items-center justify-center shrink-0 mt-0.5">
+                                          <input
+                                            type="checkbox"
+                                            disabled={isAlreadyPaid}
+                                            className="w-5 h-5 rounded-md border-2 border-slate-300 dark:border-white/30 bg-white dark:bg-[#091022] appearance-none checked:bg-[#F26B25] checked:border-transparent cursor-pointer disabled:opacity-50"
+                                            checked={isChecked}
+                                            onChange={() => setSelectedSubjects(prev => prev.includes(course.id) ? prev.filter(id => id !== course.id) : [...prev, course.id])}
+                                          />
+                                          {isChecked && <CheckCircle size={14} className="absolute text-[#0E1A33] pointer-events-none" strokeWidth={3} />}
+                                        </div>
+                                      </div>
+
+                                      <div className="pt-3 border-t border-slate-100 dark:border-white/10 flex items-center justify-between gap-2">
+                                        <div className="flex items-center gap-2.5 min-w-0">
+                                          <div className="w-9 h-9 rounded-xl bg-slate-100 dark:bg-[#091022] border border-slate-200 dark:border-white/10 flex items-center justify-center shrink-0 overflow-hidden">
+                                            {courseImage ? renderLogoMedia(courseImage, '👨‍🏫', 'w-full h-full object-cover', 'text-lg leading-none') : <User size={16} className="text-slate-500 dark:text-slate-400" />}
+                                          </div>
+                                          <div className="min-w-0">
+                                            <p className="text-xs font-bold text-slate-800 dark:text-white truncate">{course.lecturerName || 'TBA'}</p>
+                                            {course.lecturerTitle && (
+                                              <p className="text-[10px] text-slate-500 dark:text-slate-400 truncate">{course.lecturerTitle}</p>
+                                            )}
+                                          </div>
+                                        </div>
+
+                                        <div className="text-right shrink-0">
+                                          {isAlreadyPaid ? (
+                                            <span className="text-[11px] font-black text-emerald-600 dark:text-emerald-400 uppercase flex items-center gap-1">
+                                              <CheckCircle size={12} /> Enrolled
+                                            </span>
+                                          ) : activeDiscount && activeDiscount.newPricePerCourse !== null && isChecked && !course.isDiscountExcluded ? (
+                                            <>
+                                              <span className="block text-[10px] line-through text-slate-400">LKR {cPrice.toLocaleString()}</span>
+                                              <span className="block text-sm font-black text-emerald-600 dark:text-emerald-400">LKR {Number(activeDiscount.newPricePerCourse).toLocaleString()}</span>
+                                            </>
+                                          ) : (
+                                            <span className="text-sm font-black text-[#F26B25]">LKR {cPrice.toLocaleString()}</span>
+                                          )}
+                                        </div>
+                                      </div>
+                                    </label>
+                                  );
+                                })}
                               </div>
                             </div>
                           )}
-                        </>
-                      )}
+                        </div>
+
+                        {/* Right Sticky Checkout Dock — Bento Enrollment Pass */}
+                        <div className="fixed bottom-0 left-0 right-0 z-40 lg:sticky lg:top-4 shrink-0">
+                          <div className="bg-white dark:bg-[#0D1830] border-t lg:border border-slate-200 dark:border-white/15 lg:rounded-[24px] p-4 lg:p-5 shadow-xl">
+                            <div className="hidden lg:block space-y-4">
+                              <div className="flex items-center gap-3 pb-3.5 border-b border-slate-200 dark:border-white/10">
+                                <div className="w-10 h-10 rounded-xl bg-slate-100 dark:bg-[#091022] border border-slate-200 dark:border-white/10 flex items-center justify-center shrink-0 overflow-hidden">
+                                  {renderLogoMedia(selectedBatch.logo || streamLogo, '🎓', 'w-full h-full object-cover', 'text-lg leading-none')}
+                                </div>
+                                <div className="min-w-0">
+                                  <p className="text-[10px] font-black uppercase tracking-widest text-[#F26B25]">Checkout Pass</p>
+                                  <p className="text-sm font-extrabold text-slate-900 dark:text-white truncate">{selectedGroup?.name || selectedBatch.name}</p>
+                                </div>
+                              </div>
+
+                              <div className="grid grid-cols-2 gap-2 text-[11px]">
+                                <div className="bg-slate-50 dark:bg-[#091022] p-2.5 rounded-xl border border-slate-200 dark:border-white/10">
+                                  <span className="block text-slate-400 font-bold uppercase text-[9px]">Class Mode</span>
+                                  <span className="font-extrabold text-slate-900 dark:text-white">{selectedClassType === 'paper' ? 'Paper Class' : 'Theory Class'}</span>
+                                </div>
+                                <div className="bg-slate-50 dark:bg-[#091022] p-2.5 rounded-xl border border-slate-200 dark:border-white/10">
+                                  <span className="block text-slate-400 font-bold uppercase text-[9px]">Plan</span>
+                                  <span className="font-extrabold text-slate-900 dark:text-white">{paymentPlan === 'full' ? 'One-Time' : 'Monthly'}</span>
+                                </div>
+                              </div>
+
+                              {selectedCourseObjs.length === 0 ? (
+                                <div className="py-5 px-3 rounded-2xl bg-slate-50 dark:bg-[#091022] border border-dashed border-slate-300 dark:border-white/15 text-center">
+                                  <p className="text-xs font-bold text-slate-500 dark:text-slate-400">Select subjects on the left to calculate fees</p>
+                                </div>
+                              ) : (
+                                <div className="space-y-2 max-h-48 overflow-y-auto pr-1 custom-scrollbar">
+                                  {selectedCourseObjs.map(c => (
+                                    <div key={c.id} className="flex items-center justify-between gap-2 text-xs bg-slate-50 dark:bg-[#091022] px-3 py-2 rounded-xl border border-slate-200 dark:border-white/10">
+                                      <span className="font-bold text-slate-800 dark:text-white truncate">{c.name}</span>
+                                      <div className="flex items-center gap-2 shrink-0">
+                                        <span className="font-extrabold text-[#F26B25]">LKR {getCourseUnitPrice(c).toLocaleString()}</span>
+                                        <button
+                                          type="button"
+                                          onClick={() => setSelectedSubjects(prev => prev.filter(id => id !== c.id))}
+                                          className="text-slate-400 hover:text-rose-500"
+                                          aria-label={`Remove ${c.name}`}
+                                        >
+                                          <X size={13} />
+                                        </button>
+                                      </div>
+                                    </div>
+                                  ))}
+                                </div>
+                              )}
+                            </div>
+
+                            <div className="flex flex-row lg:flex-col items-center lg:items-stretch justify-between gap-4 lg:mt-4 lg:pt-4 lg:border-t border-slate-200 dark:border-white/10">
+                              <div>
+                                <span className="block text-[10px] text-slate-500 dark:text-slate-400 uppercase font-extrabold tracking-widest">
+                                  Total Payable ({selectedSubjects.length} Selected)
+                                </span>
+                                <span className="block text-xl lg:text-2xl font-black text-slate-900 dark:text-white mt-0.5">
+                                  LKR {getFinalPayable().toFixed(2)}
+                                </span>
+                                {activeDiscount && selectedSubjects.length > 0 && (
+                                  <p className="text-[11px] font-extrabold text-emerald-600 dark:text-emerald-400 flex items-center gap-1 mt-0.5">
+                                    <Tag size={11} /> Bundle Saved LKR {(getOriginalTotal() - calculateTotal()).toFixed(2)}
+                                  </p>
+                                )}
+                                {selectedSubjects.length > 0 && walletBalance > 0 && (
+                                  <p className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400 mt-0.5">Wallet Applied: -LKR {walletBalance.toFixed(2)}</p>
+                                )}
+                              </div>
+
+                              <button
+                                type="button"
+                                onClick={handleProceedToPay}
+                                disabled={selectedSubjects.length === 0}
+                                className="bg-[#F26B25] hover:bg-[#ff7d3a] disabled:opacity-45 disabled:cursor-not-allowed text-[#0E1A33] font-black py-3 lg:py-3.5 px-6 rounded-xl flex justify-center items-center gap-1.5 transition-colors text-xs uppercase tracking-widest shadow-md whitespace-nowrap"
+                              >
+                                <span>Proceed to Checkout</span>
+                                <ChevronRight size={16} />
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
                     </div>
                     );
                 })()}
