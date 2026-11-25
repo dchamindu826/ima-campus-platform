@@ -1,5 +1,6 @@
 const { getScopedBusinessId } = require("../utils/scopeUtils");
 const { getAvatarForPhone } = require("../utils/avatarUtils");
+const { attachReactions } = require('../utils/chatReactions');
 const { PrismaClient } = require('@prisma/client');
 const prisma = new PrismaClient();
 const crypto = require('crypto');
@@ -13,6 +14,7 @@ const ffmpeg = require('fluent-ffmpeg');
 // In-memory cache to prevent race conditions on duplicate Meta webhooks
 const processingMessages = new Set();
 const auditLogService = require('../services/auditLogService');
+const { canAssignLeads } = require('../utils/crmPermissions');
 
 // Short-term in-memory cache for Free Seminar CRM counts (15s TTL)
 const freeSemCountsCache = new Map();
@@ -295,7 +297,7 @@ exports.getLeads = async (req, res) => {
                         { whatsapp: { in: phoneVariants } }
                     ]
                 },
-                select: { id: true, phone: true, whatsapp: true, image: true, appChatDp: true }
+                select: { id: true, phone: true, whatsapp: true, image: true, appChatDp: true, firstName: true, lastName: true, role: true }
             });
         }
 
@@ -322,7 +324,12 @@ exports.getLeads = async (req, res) => {
                 businessId: l.batch?.businessId || (l.phone && l.phone.includes('_BIZ_') ? parseInt(l.phone.split('_BIZ_')[1]?.split('_')[0]) : null),
                 phone: cleanPhone,
                 avatar,
-                image: userImg || null
+                image: userImg || null,
+                webUser: matchedUser ? {
+                    id: matchedUser.id,
+                    name: `${matchedUser.firstName || ''} ${matchedUser.lastName || ''}`.trim(),
+                    isStudent: ['STUDENT', 'USER'].includes(String(matchedUser.role || '').toUpperCase())
+                } : null
             };
         });
 
@@ -400,7 +407,10 @@ exports.getLeads = async (req, res) => {
         }
 
         if (!res.headersSent) {
-            return res.status(200).json({ leads: cleanedLeads, counts, unreadCounts, totalUnread, ccPendingCount, ccApprovedCount });
+            return res.status(200).json({
+                leads: cleanedLeads, counts, unreadCounts, totalUnread, ccPendingCount, ccApprovedCount,
+                permissions: { canAssign: canAssignLeads(req.user) }
+            });
         }
 
     } catch (error) {
@@ -463,6 +473,24 @@ exports.importLead = async (req, res) => {
 exports.bulkActions = async (req, res) => {
     try {
         const { action, leadIds, staffId, batchId, assignType, campaignType } = req.body;
+        const ASSIGN_ACTIONS = ['ASSIGN', 'UNASSIGN', 'RETURN_FROM_CALL_CENTER', 'AUTO_ASSIGN'];
+        if (ASSIGN_ACTIONS.includes(action) && !canAssignLeads(req.user)) {
+            return res.status(403).json({ error: "Only Class Coordination managers, assistant managers and system admins can assign leads." });
+        }
+        if (!Array.isArray(leadIds) || leadIds.length === 0) {
+            return res.status(400).json({ error: "No leads selected." });
+        }
+        if (action === 'AUTO_ASSIGN') {
+            const parsedIds = leadIds.map(id => parseInt(id)).filter(id => !isNaN(id));
+            const targetLeads = await prisma.lead.findMany({ where: { id: { in: parsedIds } } });
+            let assignedCount = 0;
+            for (const lead of targetLeads) {
+                const ok = await exports.autoAssignLead(lead, { force: true, io: req.app.get('socketio') });
+                if (ok) assignedCount++;
+            }
+            freeSemCountsCache.clear();
+            return res.status(200).json({ message: `${assignedCount} of ${targetLeads.length} leads auto-assigned using the rules.`, assignedCount });
+        }
         if (action === 'MARK_READ') {
             await prisma.lead.updateMany({ where: { id: { in: leadIds } }, data: { unreadCount: 0 } });
         }
@@ -510,6 +538,10 @@ exports.bulkActions = async (req, res) => {
             if (campaignType) updateData.campaignType = campaignType;
             if (assignType) updateData.inquiryType = assignType;
             await prisma.lead.updateMany({ where: { id: { in: leadIds } }, data: updateData });
+            try {
+                const io = req.app.get('socketio');
+                if (io) io.emit('lead_updated', { leadIds, assignedTo: parseInt(staffId) });
+            } catch (e) {}
         }
         else if (action === 'UNASSIGN') {
             await prisma.lead.updateMany({ where: { id: { in: leadIds } }, data: { assignedTo: null, status: 'NEW', phase: 1, callStatus: 'pending', assignedAt: null } });
@@ -545,13 +577,21 @@ exports.bulkActions = async (req, res) => {
                 });
             }
         }
+        freeSemCountsCache.clear();
         res.status(200).json({ message: "Action successful" });
-    } catch (error) { res.status(500).json({ error: "Bulk action failed" }); }
+    } catch (error) {
+        console.error("bulkActions error:", error);
+        res.status(500).json({ error: "Bulk action failed" });
+    }
 };
 
 exports.assignLeads = async (req, res) => {
     try {
         const { type, staffId, count, sort, autoAssignConfig, batchId, businessId, assignType, campaignType } = req.body;
+
+        if (!canAssignLeads(req.user)) {
+            return res.status(403).json({ error: "Only Class Coordination managers, assistant managers and system admins can assign leads." });
+        }
 
         if (type === 'bulk') {
             let whereClause = { assignedTo: null, status: { not: 'BLOCKED' }, campaignType: campaignType || 'FREE_SEMINAR' };
@@ -636,15 +676,19 @@ exports.assignLeads = async (req, res) => {
             return res.status(200).json({ message: `${leadsToAssign.length} leads assigned successfully!` });
 
         } else if (type === 'auto') {
-            for (const config of autoAssignConfig) {
+            // quotaAmount = the staff member's SHARE (weight) of new inquiries.
+            // e.g. A=3, B=1  →  A gets 3 leads for every 1 lead B gets.
+            for (const config of (autoAssignConfig || [])) {
+                const weight = Math.max(0, parseInt(config.quotaAmount) || 0);
                 await prisma.autoAssignQuota.upsert({
                     where: { staffId: parseInt(config.staffId) },
-                    update: { quotaAmount: parseInt(config.quotaAmount), isActive: config.isActive },
-                    create: { staffId: parseInt(config.staffId), quotaAmount: parseInt(config.quotaAmount), isActive: config.isActive }
+                    update: { quotaAmount: weight, isActive: Boolean(config.isActive) && weight > 0, ...(req.body.resetCounters ? { assigned: 0 } : {}) },
+                    create: { staffId: parseInt(config.staffId), quotaAmount: weight, isActive: Boolean(config.isActive) && weight > 0 }
                 });
             }
-            return res.status(200).json({ message: "Auto Assign configuration saved!" });
+            return res.status(200).json({ message: "Auto Assign rules saved!" });
         }
+        return res.status(400).json({ error: "Unknown assignment type." });
     } catch (error) {
         res.status(500).json({ error: "Failed to process assignment" });
     }
@@ -1171,6 +1215,30 @@ exports.receiveMessage = async (req, res) => {
                 return res.status(200).send("EVENT_RECEIVED");
             }
 
+            // 😀 INBOUND REACTION → attach to the original message (no new chat bubble, no lead bump)
+            if (msgData.type === "reaction" && msgData.reaction?.message_id) {
+                try {
+                    const target = await prisma.chatMessage.findFirst({ where: { metaMessageId: msgData.reaction.message_id } });
+                    if (target) {
+                        await prisma.chatMessage.create({
+                            data: {
+                                leadId: target.leadId,
+                                message: msgData.reaction.emoji || '',
+                                mediaType: 'reaction',
+                                mediaUrl: msgData.reaction.message_id,
+                                direction: 'inbound',
+                                senderType: 'USER',
+                                senderName: name,
+                                metaMessageId: metaMsgId
+                            }
+                        });
+                        const io = req.app.get('socketio');
+                        if (io) io.emit('new_inbound_message', { leadId: target.leadId, reaction: true });
+                    }
+                } catch (reactErr) { console.error("Reaction save failed:", reactErr.message); }
+                return res.status(200).send("EVENT_RECEIVED");
+            }
+
             let messageText = "";
             let interactiveId = null;
             let isFollowUpReply = false;
@@ -1208,6 +1276,19 @@ exports.receiveMessage = async (req, res) => {
                 messageText = mediaObjRaw.caption || mediaObjRaw.filename || `${msgData.type.toUpperCase()} Message`;
             } else {
                 messageText = `Unsupported Message (${msgData.type})`;
+            }
+
+            // ↩️ Student replied to a specific message → keep the quote (same format the CRM uses for staff replies).
+            // Only prepended when the message is SAVED, so keyword logic (STOP / YES …) still sees the raw text.
+            let quotedPrefix = '';
+            if (msgData.context?.id && messageText) {
+                try {
+                    const quoted = await prisma.chatMessage.findFirst({ where: { metaMessageId: msgData.context.id }, select: { message: true, mediaType: true } });
+                    if (quoted) {
+                        const qText = String(quoted.message || (quoted.mediaType ? 'Media' : '')).replace(/^\[Replying to: ".*?"\]\n\n/s, '').replace(/\n/g, ' ').substring(0, 40);
+                        quotedPrefix = `[Replying to: "${qText}..."]\n\n`;
+                    }
+                } catch (ctxErr) {}
             }
 
             // ========================================================
@@ -1407,7 +1488,7 @@ exports.receiveMessage = async (req, res) => {
                 }
 
                 await prisma.chatMessage.create({
-                    data: { leadId: existingLead.id, message: messageText, mediaUrl: mediaUrl, mediaType: mediaType, direction: 'inbound', senderType: 'USER', senderName: name, metaMessageId: metaMsgId }
+                    data: { leadId: existingLead.id, message: quotedPrefix + (messageText || ""), mediaUrl: mediaUrl, mediaType: mediaType, direction: 'inbound', senderType: 'USER', senderName: name, metaMessageId: metaMsgId }
                 });
 
                 try {
@@ -1631,7 +1712,7 @@ exports.receiveMessage = async (req, res) => {
                 await prisma.chatMessage.create({
                     data: {
                         leadId: existingLead.id,
-                        message: messageText,
+                        message: quotedPrefix + (messageText || ""),
                         mediaUrl: mediaUrl,
                         mediaType: mediaType,
                         direction: 'inbound',
@@ -1640,6 +1721,16 @@ exports.receiveMessage = async (req, res) => {
                         metaMessageId: metaMsgId
                     }
                 });
+
+                try {
+                    const io = req.app.get('socketio');
+                    if (!existingLead.assignedTo) {
+                        await exports.autoAssignLead(existingLead, { io });
+                    }
+                    if (io) {
+                        io.emit('new_inbound_message', { leadId: existingLead.id, businessId: settings.businessId, campaignType: 'FREE_SEMINAR' });
+                    }
+                } catch (assignErr) { console.error("Free seminar auto-assign/emit failed:", assignErr.message); }
 
                 // 🔥 OPT IN KEYWORD CHECK (If they reply YES while opted out, remove opt-out lock)
                 const allowKeywords = ['yes', 'ow', 'ha', settings.btnAllowText?.toLowerCase()].filter(Boolean);
@@ -1921,7 +2012,7 @@ exports.getMessages = async (req, res) => {
 
         await prisma.lead.update({ where: { id: parsedLeadId }, data: { unreadCount: 0 } }).catch(() => {});
         const messages = await prisma.chatMessage.findMany({ where: { leadId: parsedLeadId }, orderBy: { createdAt: 'asc' } });
-        res.status(200).json(messages);
+        res.status(200).json(attachReactions(messages));
     } catch (error) { 
         console.error("Error in freeSeminar getMessages:", error);
         res.status(500).json({ error: "Failed to fetch messages" }); 
@@ -1937,6 +2028,19 @@ exports.sendMessage = async (req, res) => {
 
         const lead = await prisma.lead.findUnique({ where: { id: parseInt(leadId) } });
         if (!lead) return res.status(404).json({ error: "Lead not found" });
+
+        // 📝 Internal note: saved for staff only — NEVER sent to WhatsApp
+        if (req.body.isInternalNote === true || req.body.isInternalNote === 'true') {
+            const note = await prisma.chatMessage.create({
+                data: {
+                    leadId: lead.id,
+                    message: `[Internal Note • ${req.user?.firstName || senderName || 'Staff'}]\n${String(message || '').trim()}`,
+                    direction: 'outbound', senderType: 'INTERNAL_NOTE', senderId: req.user?.id || null,
+                    senderName: req.user?.firstName || senderName || 'Staff', isRead: true
+                }
+            });
+            return res.status(201).json(note);
+        }
 
         if (lead.isBlocked || await isNumberBlockedHelper(lead.phone)) {
             return res.status(400).json({ error: "This phone number is blocked. Please unblock the contact first to send messages." });
@@ -2216,27 +2320,52 @@ exports.sendMessage = async (req, res) => {
 exports.sendReaction = async (req, res) => {
     try {
         const { leadId, metaMessageId, emoji } = req.body;
-        if (!metaMessageId) return res.status(400).json({ error: "No Meta Message ID provided" });
+        if (!metaMessageId) return res.status(400).json({ error: "This message cannot be reacted to (no WhatsApp message ID)." });
 
         const lead = await prisma.lead.findUnique({ where: { id: parseInt(leadId) } });
+        if (!lead) return res.status(404).json({ error: "Lead not found" });
         let formattedPhone = lead.phone.split('_')[0].replace(/[^0-9]/g, '');
         if (formattedPhone.startsWith('0')) formattedPhone = '94' + formattedPhone.substring(1);
 
-        let settings;
+        const campaignType = lead.campaignType || 'FREE_SEMINAR';
+        let settings = null;
+        let bizId = null;
         if (lead.batchId) {
             const batchRecord = await prisma.batch.findUnique({ where: { id: lead.batchId } });
-            if (batchRecord) settings = await prisma.crmSettings.findFirst({ where: { businessId: batchRecord.businessId, campaignType: lead.campaignType || 'FREE_SEMINAR' } });
-        } else {
-            settings = await prisma.crmSettings.findFirst({ where: { campaignType: lead.campaignType || 'FREE_SEMINAR' } });
+            bizId = batchRecord?.businessId || null;
+        }
+        if (!bizId) {
+            const m = String(lead.phone).match(/_BIZ_(\d+)/);
+            if (m) bizId = parseInt(m[1]);
+        }
+        if (bizId) settings = await prisma.crmSettings.findFirst({ where: { businessId: bizId, campaignType } });
+        if (!settings && bizId) settings = await prisma.crmSettings.findFirst({ where: { businessId: bizId } });
+        if (!settings) settings = await prisma.crmSettings.findFirst({ where: { campaignType } });
+
+        if (!settings?.metaApiKey || !settings?.waNumId) {
+            return res.status(400).json({ error: "WhatsApp number is not configured for this business." });
         }
 
-        if (settings && settings.metaApiKey && settings.waNumId) {
-            await axios.post(`https://graph.facebook.com/v19.0/${settings.waNumId}/messages`, {
-                messaging_product: "whatsapp", recipient_type: "individual", to: formattedPhone, type: "reaction", reaction: { message_id: metaMessageId, emoji: emoji }
-            }, { headers: { 'Authorization': `Bearer ${settings.metaApiKey}` } });
-            res.status(200).json({ success: true });
+        await axios.post(`https://graph.facebook.com/v19.0/${settings.waNumId}/messages`, {
+            messaging_product: "whatsapp", recipient_type: "individual", to: formattedPhone, type: "reaction", reaction: { message_id: metaMessageId, emoji: emoji || "" }
+        }, { headers: { 'Authorization': `Bearer ${settings.metaApiKey}` } });
+
+        // Store our reaction (one per message per side — replace previous)
+        await prisma.chatMessage.deleteMany({ where: { leadId: lead.id, mediaType: 'reaction', mediaUrl: metaMessageId, direction: 'outbound' } });
+        let saved = null;
+        if (emoji) {
+            saved = await prisma.chatMessage.create({
+                data: {
+                    leadId: lead.id, message: emoji, mediaType: 'reaction', mediaUrl: metaMessageId,
+                    direction: 'outbound', senderType: 'STAFF', senderId: req.user?.id || null, senderName: req.user?.firstName || 'Staff'
+                }
+            });
         }
-    } catch (error) { res.status(500).json({ error: "Failed to send reaction" }); }
+        res.status(200).json({ success: true, reaction: saved });
+    } catch (error) {
+        console.error("sendReaction error:", error.response?.data || error.message);
+        res.status(500).json({ error: error.response?.data?.error?.message || "Failed to send reaction" });
+    }
 };
 
 // ==========================================
@@ -2998,6 +3127,12 @@ exports.getLeadDetails = async (req, res) => {
             if (!bestStudent.appChatDp) bestStudent.appChatDp = dpCode;
         }
 
+        if (bestStudent) {
+            delete bestStudent.password;
+            delete bestStudent.session_id;
+            delete bestStudent.otp;
+        }
+
         res.status(200).json({ 
             isEnrolled: true, 
             hasApprovedPayment,
@@ -3150,17 +3285,90 @@ exports.testFollowUpMessage = async (req, res) => {
 // ==========================================
 // 13. AUTO ASSIGN ENGINE
 // ==========================================
+// ==========================================================================
+// AUTO-ASSIGN (weighted round robin)
+// --------------------------------------------------------------------------
+// Rule per staff member (AutoAssignQuota): quotaAmount = SHARE / weight.
+//   A = 3, B = 1  → for every 4 new inquiries A gets 3, B gets 1.
+// The next lead goes to the active staff member (of the lead's business)
+// with the lowest  assigned / weight  ratio. `assigned` is the running
+// counter; managers can reset it from the rules modal.
+// ==========================================================================
+const resolveLeadBusinessId = async (lead) => {
+    if (lead.batchId) {
+        const batch = await prisma.batch.findUnique({ where: { id: lead.batchId }, select: { businessId: true } });
+        if (batch?.businessId) return batch.businessId;
+    }
+    const match = String(lead.phone || '').match(/_BIZ_(\d+)/);
+    return match ? parseInt(match[1]) : null;
+};
+
+const staffServesBusiness = (staff, bizId, bizName = '') => {
+    if (!staff) return false;
+    const list = String(staff.businessType || '').toLowerCase().split(',').map(x => x.trim()).filter(Boolean);
+    const name = String(bizName || '').toLowerCase().trim();
+    return list.includes('all') || list.includes(String(bizId)) || (name && list.some(b => b === name || b.includes(name) || name.includes(b)));
+};
+
+exports.autoAssignLead = async (lead, { force = false, io = null } = {}) => {
+    try {
+        if (!lead) return false;
+        if (!force && lead.assignedTo) return false;
+        if (lead.isBlocked) return false;
+
+        const bizId = await resolveLeadBusinessId(lead);
+        if (!bizId) return false;
+
+        const quotas = await prisma.autoAssignQuota.findMany({
+            where: { isActive: true, quotaAmount: { gt: 0 } },
+            include: { staff: { select: { id: true, firstName: true, businessType: true } } }
+        });
+        const biz = await prisma.business.findUnique({ where: { id: bizId }, select: { name: true } }).catch(() => null);
+        const eligible = quotas.filter(q => staffServesBusiness(q.staff, bizId, biz?.name));
+        if (eligible.length === 0) return false;
+
+        eligible.sort((a, b) => (a.assigned / a.quotaAmount) - (b.assigned / b.quotaAmount) || a.assigned - b.assigned);
+        const pick = eligible[0];
+
+        await prisma.lead.update({
+            where: { id: lead.id },
+            data: {
+                assignedTo: pick.staffId,
+                status: 'OPEN',
+                phase: 1,
+                callStatus: 'pending',
+                isAutoAssigned: true,
+                assignedAt: new Date(),
+                isCallCenter: false,
+                callCenterRequestStatus: null
+            }
+        });
+        await prisma.autoAssignQuota.update({ where: { id: pick.id }, data: { assigned: { increment: 1 } } });
+
+        await prisma.chatMessage.create({
+            data: {
+                leadId: lead.id,
+                message: `[System] Customer assigned to ${pick.staff?.firstName || 'coordinator'} (auto-assign)`,
+                direction: 'outbound',
+                senderType: 'SYSTEM_EVENT',
+                senderName: 'System'
+            }
+        }).catch(() => {});
+
+        freeSemCountsCache.clear();
+        if (io) io.emit('lead_updated', { leadId: lead.id, assignedTo: pick.staffId, businessId: bizId });
+        return true;
+    } catch (error) {
+        console.error("autoAssignLead error:", error);
+        return false;
+    }
+};
+
 exports.runAutoAssignEngine = async () => {
     try {
-        // Active quotas tika gannawa
-        const quotas = await prisma.autoAssignQuota.findMany({
-            where: { isActive: true },
-            include: { staff: { select: { businessType: true } } }
-        });
+        const activeRules = await prisma.autoAssignQuota.count({ where: { isActive: true, quotaAmount: { gt: 0 } } });
+        if (activeRules === 0) return;
 
-        if (quotas.length === 0) return;
-
-        // Unassigned thiyena NEW leads tika gannawa
         const unassignedLeads = await prisma.lead.findMany({
             where: {
                 campaignType: 'FREE_SEMINAR',
@@ -3172,59 +3380,11 @@ exports.runAutoAssignEngine = async () => {
                 ]
             },
             orderBy: { id: 'asc' },
-            take: 50 // process 50 at a time to prevent overload
+            take: 50
         });
 
-        if (unassignedLeads.length === 0) return;
-
         for (const lead of unassignedLeads) {
-            // Check business ID for mapping
-            let leadBizId = null;
-            if (lead.batchId) {
-                const batch = await prisma.batch.findUnique({ where: { id: lead.batchId }, select: { businessId: true } });
-                leadBizId = batch?.businessId;
-            }
-            if (!leadBizId && lead.phone) {
-                const match = lead.phone.match(/_BIZ_(\d+)/);
-                if (match) leadBizId = parseInt(match[1]);
-            }
-
-            if (!leadBizId) continue;
-
-            // Filter staff who can handle this business and have quota left
-            const availableQuotas = quotas.filter(q => {
-                if (q.assigned >= q.quotaAmount) return false;
-
-                const cBiz = String(q.staff.businessType || '').toLowerCase().trim();
-                const selBizId = String(leadBizId).toLowerCase().trim();
-                const cBizIdStr = String(q.staff.businessId || '').toLowerCase().trim();
-
-                return (cBizIdStr === selBizId) || (cBiz.includes(selBizId));
-            });
-
-            if (availableQuotas.length === 0) continue; // No one has quota left or matches business
-
-            // Assign to the person with lowest assigned count (Round Robin)
-            availableQuotas.sort((a, b) => a.assigned - b.assigned);
-            const eligibleQuota = availableQuotas[0];
-
-            await prisma.lead.update({
-                where: { id: lead.id },
-                data: {
-                    assignedTo: eligibleQuota.staffId,
-                    status: 'OPEN',
-                    phase: 1,
-                    callStatus: 'pending',
-                    isAutoAssigned: true,
-                    assignedAt: new Date()
-                }
-            });
-
-            eligibleQuota.assigned += 1;
-            await prisma.autoAssignQuota.update({
-                where: { id: eligibleQuota.id },
-                data: { assigned: eligibleQuota.assigned }
-            });
+            await exports.autoAssignLead(lead);
         }
     } catch (error) {
         console.error("Error in runAutoAssignEngine:", error);

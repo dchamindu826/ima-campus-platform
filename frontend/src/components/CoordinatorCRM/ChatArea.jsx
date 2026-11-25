@@ -4,161 +4,197 @@ import { ReactTransliterate } from 'react-transliterate';
 import 'react-transliterate/dist/index.css';
 import axios from '../../api/axios';
 import { resolveAvatarUrl } from '../../utils/avatarUtils';
-import { 
-  FaPaperPlane, FaPaperclip, FaSun, FaMoon, FaMicrophone, FaReply, 
-  FaTimes, FaImage, FaFilePdf, FaBolt, FaSmile, FaStop, 
-  FaPhoneAlt, FaBan, FaLock, FaClock, FaCheck, FaInfoCircle, FaCheckDouble,
-  FaFileAlt, FaBookOpen, FaImages
+import {
+  FaPaperPlane, FaPaperclip, FaSun, FaMoon, FaMicrophone, FaReply,
+  FaTimes, FaFilePdf, FaBolt, FaStop, FaLock, FaClock, FaFileAlt,
+  FaTrash, FaPen, FaPlus, FaFileWord, FaFileExcel, FaFile, FaPlay, FaPause, FaDownload
 } from 'react-icons/fa';
-import { Sparkles, Phone, CheckCircle2, MessageSquare, StickyNote, X, Info } from 'lucide-react';
+import { Phone, StickyNote, X, Info, SmilePlus, Zap, CheckCheck } from 'lucide-react';
 import toast from 'react-hot-toast';
-import englishWords from '../../utils/englishWords.json';
 import OutboundDialerModal from '../AfterSeminarCRM/CRM/OutboundDialerModal';
 import { useCall } from '../../contexts/CallContext';
 import { getAvatarColor, getInitials } from '../../utils/crmUiHelpers';
 
-const englishDictionary = new Set(englishWords.map(w => w.toLowerCase()));
-const singlishOverlap = new Set(['mm', 'wen', 'una', 'an', 'man', 'api', 'ai', 'paw', 'me', 'do', 'to', 'is', 'was', 'are', 'am', 'a', 'i', 'he', 'she', 'it', 'we', 'they', 'you']);
+const BACKEND_URL = axios.defaults.baseURL ? axios.defaults.baseURL.replace(/\/api\/?$/, '') : '';
+const REACTIONS = ['👍', '❤️', '😂', '😮', '😢', '🙏'];
+const COMPOSER_EMOJIS = ['😀', '😊', '😂', '🙏', '👍', '❤️', '🔥', '🎉', '✅', '📚', '📞', '⏰', '👇', '💯', '🤝', '😢'];
+const MAX_UPLOAD_MB = 16;
+const PLACEHOLDER_TEXTS = ['IMAGE Message', 'AUDIO Message', 'VIDEO Message', 'DOCUMENT Message', 'STICKER Message', 'Sent Media', 'Received Media'];
 
-const singlishOverrides = {
-  'naa': 'නෑ', 'nae': 'නෑ', 'naae': 'නෑ',
-  'baa': 'බෑ', 'bae': 'බෑ', 'baae': 'බෑ',
-  'kaa': 'කෑ', 'kae': 'කෑ', 'kaae': 'කෑ',
-  'gaa': 'ගෑ', 'gae': 'ගෑ', 'gaae': 'ගෑ',
-  'maa': 'මෑ', 'mae': 'මෑ', 'maae': 'මෑ',
-  'paa': 'පෑ', 'pae': 'පෑ', 'paae': 'පෑ',
-  'raa': 'රෑ', 'rae': 'රෑ', 'raae': 'රෑ',
-  'daa': 'දෑ', 'dae': 'දෑ', 'daae': 'දෑ',
-  'taa': 'ටෑ', 'tae': 'ටෑ', 'taae': 'ටෑ',
-  'saa': 'සෑ', 'sae': 'සෑ', 'saae': 'සෑ',
-  'haa': 'හෑ', 'hae': 'හෑ', 'haae': 'හෑ',
-  'waa': 'වෑ', 'wae': 'වෑ', 'waae': 'වෑ',
-  'yaa': 'යෑ', 'yae': 'යෑ', 'yaae': 'යෑ',
-  'nahe': 'නැහැ', 'naha': 'නැහැ', 'naehe': 'නැහැ',
-  'bahe': 'බැහැ', 'baha': 'බැහැ', 'baehe': 'බැහැ',
-  'ne': 'නේ', 'neda': 'නේද', 'nedha': 'නේද',
-  'nadda': 'නැද්ද', 'nedda': 'නැද්ද', 'naedda': 'නැද්ද',
-  'dakkda': 'දැක්කද', 'dakkada': 'දැක්කද', 'daekkada': 'දැක්කද', 'dekkada': 'දැක්කද',
-  'eka': 'එක', 'ekak': 'එකක්', 'eke': 'එකේ', 'ekanm': 'එකනම්',
-  'nam': 'නම්', 'kyla': 'කියලා', 'kiyala': 'කියලා'
+const mediaSrc = (url) => {
+  if (!url) return '';
+  if (url.startsWith('http') || url.startsWith('data:') || url.startsWith('blob:')) return url;
+  return `${BACKEND_URL}${url.startsWith('/') ? '' : '/'}${url}`;
 };
 
 const formatDateLabel = (dateString) => {
-  const msgDate = new Date(dateString);
+  const d = new Date(dateString);
   const today = new Date();
   const yesterday = new Date(today);
   yesterday.setDate(yesterday.getDate() - 1);
-
-  if (msgDate.toDateString() === today.toDateString()) return 'TODAY';
-  if (msgDate.toDateString() === yesterday.toDateString()) return 'YESTERDAY';
-  return msgDate.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+  if (d.toDateString() === today.toDateString()) return 'TODAY';
+  if (d.toDateString() === yesterday.toDateString()) return 'YESTERDAY';
+  return d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
 };
 
-// WhatsApp Bubble Tails
-const WhatsAppTailIn = ({ isDark }) => (
-  <svg viewBox="0 0 8 13" height="13" width="8" className={`absolute -top-[1px] -left-2 z-10 ${isDark ? 'text-[#202c33]' : 'text-white'}`}>
-    <path opacity="0.13" d="M5.188 1H0v11.193l6.467-8.625C7.526 2.156 6.958 1 5.188 1z" />
-    <path fill="currentColor" d="M5.188 0H0v11.193l6.467-8.625C7.526 1.156 6.958 0 5.188 0z" />
-  </svg>
-);
+const fmtTime = (d) => new Date(d).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+const fmtSecs = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
-const WhatsAppTailOut = ({ isDark }) => (
-  <svg viewBox="0 0 8 13" height="13" width="8" className={`absolute -top-[1px] -right-2 z-10 ${isDark ? 'text-[#005c4b]' : 'text-[#d9fdd3]'}`}>
-    <path opacity="0.13" d="M1.533 2.568L8 11.193V1H2.812C1.042 1 .474 2.156 1.533 2.568z" />
-    <path fill="currentColor" d="M1.533 1.568L8 10.193V0H2.812C1.042 0 .474 1.156 1.533 1.568z" />
-  </svg>
-);
+/** "[Replying to: "xyz..."]\n\nbody" → { quote, body } */
+const splitQuote = (text = '') => {
+  if (text.startsWith('[Replying to: "')) {
+    const end = text.indexOf('"]\n\n');
+    if (end !== -1) return { quote: text.substring(15, end), body: text.substring(end + 4) };
+  }
+  return { quote: null, body: text };
+};
 
-// WhatsApp Doodle Pattern Background
-const WhatsAppDoodlePattern = ({ isDark }) => (
-  <div 
-    className="absolute inset-0 pointer-events-none z-0 transition-opacity duration-300"
-    style={{
-      backgroundColor: isDark ? '#0b141a' : '#efeae2',
-      backgroundImage: `url(${isDark ? '/whatsapp-bg-dark.png' : '/whatsapp-bg-light.png'})`,
-      backgroundRepeat: 'repeat',
-      backgroundSize: '412px',
-      opacity: isDark ? 0.35 : 0.55
-    }}
-  />
-);
+const mediaKind = (msg) => {
+  const t = String(msg.mediaType || '').toLowerCase();
+  const u = String(msg.mediaUrl || '').toLowerCase();
+  if (t.includes('webp') || u.endsWith('.webp') || t === 'sticker') return 'sticker';
+  if (t.includes('image') || /\.(jpe?g|png|gif)$/.test(u)) return 'image';
+  if (t.includes('video') || /\.(mp4|3gp|mov)$/.test(u)) return 'video';
+  if (t.includes('audio') || t.includes('ogg') || t.includes('opus') || /\.(ogg|mp3|m4a|aac|amr|opus|webm)$/.test(u)) return 'audio';
+  if (t.includes('pdf') || u.endsWith('.pdf')) return 'pdf';
+  return 'file';
+};
 
-export default function ChatArea({ 
-  selectedLead, 
-  businessId, 
-  onClose, 
-  showRightPanel, 
-  setShowRightPanel 
-}) {
+const fileIcon = (name = '') => {
+  const n = name.toLowerCase();
+  if (n.endsWith('.pdf')) return <FaFilePdf className="text-rose-500" size={22} />;
+  if (n.endsWith('.doc') || n.endsWith('.docx')) return <FaFileWord className="text-blue-500" size={22} />;
+  if (n.endsWith('.xls') || n.endsWith('.xlsx') || n.endsWith('.csv')) return <FaFileExcel className="text-emerald-600" size={22} />;
+  return <FaFile className="text-slate-500" size={22} />;
+};
+
+/** Compact WhatsApp-style voice note player */
+function VoicePlayer({ src, isDark, outbound }) {
+  const ref = useRef(null);
+  const [playing, setPlaying] = useState(false);
+  const [progress, setProgress] = useState(0);
+  const [duration, setDuration] = useState(0);
+  const [rate, setRate] = useState(1);
+
+  const toggle = () => {
+    const a = ref.current;
+    if (!a) return;
+    if (a.paused) a.play().catch(() => toast.error('This audio format cannot play in this browser. Use download.'));
+    else a.pause();
+  };
+
+  const accent = outbound ? (isDark ? 'bg-emerald-300' : 'bg-emerald-600') : 'bg-sky-500';
+  return (
+    <div className="flex items-center gap-2.5 min-w-[230px] py-1">
+      <button type="button" onClick={toggle} className={`w-9 h-9 shrink-0 rounded-full flex items-center justify-center text-white ${outbound ? 'bg-emerald-600' : 'bg-sky-500'} shadow-sm`}>
+        {playing ? <FaPause size={12} /> : <FaPlay size={12} className="translate-x-[1px]" />}
+      </button>
+      <div className="flex-1 min-w-0">
+        <div
+          className={`h-1.5 rounded-full cursor-pointer ${isDark ? 'bg-white/15' : 'bg-black/10'}`}
+          onClick={(e) => {
+            const a = ref.current;
+            if (!a || !duration) return;
+            const r = e.currentTarget.getBoundingClientRect();
+            a.currentTime = ((e.clientX - r.left) / r.width) * duration;
+          }}
+        >
+          <div className={`h-full rounded-full ${accent}`} style={{ width: `${duration ? (progress / duration) * 100 : 0}%` }} />
+        </div>
+        <div className={`flex justify-between mt-1 text-[10px] ${isDark ? 'text-[#8696a0]' : 'text-[#667781]'}`}>
+          <span>{fmtSecs(playing || progress ? progress : duration)}</span>
+          <span className="flex items-center gap-2">
+            <button type="button" className="font-bold" onClick={() => { const n = rate === 1 ? 1.5 : rate === 1.5 ? 2 : 1; setRate(n); if (ref.current) ref.current.playbackRate = n; }}>{rate}x</button>
+            <a href={src} download target="_blank" rel="noreferrer" title="Download"><FaDownload size={9} /></a>
+          </span>
+        </div>
+      </div>
+      <audio
+        ref={ref}
+        src={src}
+        preload="metadata"
+        onPlay={() => setPlaying(true)}
+        onPause={() => setPlaying(false)}
+        onEnded={() => { setPlaying(false); setProgress(0); }}
+        onTimeUpdate={(e) => setProgress(e.currentTarget.currentTime)}
+        onLoadedMetadata={(e) => setDuration(Number.isFinite(e.currentTarget.duration) ? e.currentTarget.duration : 0)}
+        className="hidden"
+      />
+    </div>
+  );
+}
+
+export default function ChatArea({ selectedLead, businessId, onClose, showRightPanel, setShowRightPanel }) {
   const { startOutboundCall, socket } = useCall?.() || {};
+  const user = useMemo(() => JSON.parse(localStorage.getItem('user') || '{}'), []);
+
   const [messages, setMessages] = useState([]);
   const [newMessage, setNewMessage] = useState('');
   const [loading, setLoading] = useState(false);
   const [isSending, setIsSending] = useState(false);
   const isSendingRef = useRef(false);
-  
-  // 🔥 CHAT THEME: Independent Dark / Light Mode Toggle 🔥
+
   const [chatTheme, setChatTheme] = useState(() => localStorage.getItem('free_seminar_chat_theme') || 'light');
   const isDark = chatTheme === 'dark';
 
-  const toggleTheme = () => {
-    const next = isDark ? 'light' : 'dark';
-    setChatTheme(next);
-    localStorage.setItem('free_seminar_chat_theme', next);
-    toast.success(`Chat switched to WhatsApp ${next === 'dark' ? 'Dark' : 'Light'} Mode`, { duration: 1500 });
-  };
-
+  // attachments + voice
   const [selectedFile, setSelectedFile] = useState(null);
+  const [filePreviewUrl, setFilePreviewUrl] = useState(null);
   const [isRecording, setIsRecording] = useState(false);
   const [recordingDuration, setRecordingDuration] = useState(0);
-  const [mediaRecorder, setMediaRecorder] = useState(null);
+  const mediaRecorderRef = useRef(null);
   const audioChunks = useRef([]);
+  const discardRecordingRef = useRef(false);
   const timerRef = useRef(null);
+  const fileInputRef = useRef(null);
 
+  // reply / reactions / emoji
   const [replyingTo, setReplyingTo] = useState(null);
-  const [activeReactionMsgId, setActiveReactionMsgId] = useState(null);
-  const [localReactions, setLocalReactions] = useState({});
+  const [reactionPickerFor, setReactionPickerFor] = useState(null);
+  const [showComposerEmoji, setShowComposerEmoji] = useState(false);
+
+  // templates / notes / dialer
   const [metaTemplates, setMetaTemplates] = useState([]);
   const [showMetaTemplates, setShowMetaTemplates] = useState(false);
   const [showDialerModal, setShowDialerModal] = useState(false);
-  const [showBlockModal, setShowBlockModal] = useState(false);
-  const [blockReason, setBlockReason] = useState('');
-  const [blockRemarks, setBlockRemarks] = useState('');
-  const [isBlocking, setIsBlocking] = useState(false);
-
-  // Note composer modal
   const [showNoteModal, setShowNoteModal] = useState(false);
   const [noteContent, setNoteContent] = useState('');
 
+  // quick replies
+  const [quickReplies, setQuickReplies] = useState([]);
+  const [qrSuggestIndex, setQrSuggestIndex] = useState(0);
+  const [showQrManager, setShowQrManager] = useState(false);
+  const [qrForm, setQrForm] = useState({ id: null, name: '', message: '', attachment: null, attachmentName: '' });
+  const [qrSaving, setQrSaving] = useState(false);
+
+  const [lightbox, setLightbox] = useState(null);
   const scrollRef = useRef(null);
   const isUserScrolledUp = useRef(false);
-  const user = JSON.parse(localStorage.getItem('user') || '{}');
 
   const displayName = selectedLead?.name || selectedLead?.phone || 'Contact';
   const avatarInitials = getInitials(selectedLead?.name, selectedLead?.phone);
   const avatarColors = getAvatarColor(displayName);
   const contactAvatarUrl = resolveAvatarUrl([selectedLead?.image, selectedLead?.avatar], selectedLead?.phone, axios.defaults.baseURL);
 
-  const isCallAllowed = selectedLead?.waCallPermissionStatus === 'ALLOWED';
-  const isBlocked = selectedLead?.isBlocked;
+  const authHeaders = () => ({ Authorization: `Bearer ${localStorage.getItem('token')}` });
 
-  // Fetch messages
+  // ───────────── data ─────────────
+  const scrollToBottom = (force = false) => {
+    if (!scrollRef.current) return;
+    if (force || !isUserScrolledUp.current) {
+      setTimeout(() => { if (scrollRef.current) scrollRef.current.scrollTop = scrollRef.current.scrollHeight; }, 60);
+    }
+  };
+
   const fetchMessages = useCallback(async (showLoading = true) => {
     if (!selectedLead?.id) return;
     if (showLoading) setLoading(true);
     try {
-      const token = localStorage.getItem('token');
-      const res = await axios.get(`/coordinator-crm/messages/${selectedLead.id}`, {
-        headers: { Authorization: `Bearer ${token}` }
-      });
-      setMessages(res.data || []);
-      if (!isUserScrolledUp.current && scrollRef.current) {
-        setTimeout(() => {
-          if (scrollRef.current) scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
-        }, 100);
-      }
+      const res = await axios.get(`/coordinator-crm/messages/${selectedLead.id}`, { headers: authHeaders() });
+      setMessages(Array.isArray(res.data) ? res.data : []);
+      scrollToBottom();
     } catch (e) {
-      // ignore
+      if (showLoading) toast.error('Could not load messages');
     } finally {
       if (showLoading) setLoading(false);
     }
@@ -166,721 +202,791 @@ export default function ChatArea({
 
   const fetchMetaTemplates = useCallback(async () => {
     try {
-      const token = localStorage.getItem('token');
-      const res = await axios.get('/coordinator-crm/meta-templates', {
-        headers: { Authorization: `Bearer ${token}` },
-        params: { businessId }
-      });
-      setMetaTemplates(res.data?.templates || []);
-    } catch (e) {}
+      const res = await axios.get('/coordinator-crm/meta-templates', { headers: authHeaders(), params: { businessId } });
+      const list = Array.isArray(res.data) ? res.data : (res.data?.templates || []);
+      setMetaTemplates(list.filter(t => !t.status || String(t.status).toUpperCase() === 'APPROVED'));
+    } catch (e) { /* ignore */ }
   }, [businessId]);
 
+  const fetchQuickReplies = useCallback(async () => {
+    try {
+      const res = await axios.get('/coordinator-crm/quick-replies', { headers: authHeaders() });
+      setQuickReplies(Array.isArray(res.data) ? res.data : []);
+    } catch (e) { /* ignore */ }
+  }, []);
+
+  useEffect(() => { fetchQuickReplies(); }, [fetchQuickReplies]);
+  useEffect(() => { fetchMetaTemplates(); }, [fetchMetaTemplates]);
+
   useEffect(() => {
-    if (selectedLead?.id) {
-      isUserScrolledUp.current = false;
-      fetchMessages(true);
-      fetchMetaTemplates();
-      const interval = setInterval(() => fetchMessages(false), 10000);
-      return () => clearInterval(interval);
+    if (!selectedLead?.id) return undefined;
+    isUserScrolledUp.current = false;
+    setReplyingTo(null);
+    setReactionPickerFor(null);
+    fetchMessages(true);
+    const interval = setInterval(() => fetchMessages(false), 10000);
+    let onInbound;
+    if (socket) {
+      onInbound = (data) => { if (!data?.leadId || String(data.leadId) === String(selectedLead.id)) fetchMessages(false); };
+      socket.on('new_inbound_message', onInbound);
     }
-  }, [selectedLead?.id, fetchMessages, fetchMetaTemplates]);
+    return () => {
+      clearInterval(interval);
+      if (socket && onInbound) socket.off('new_inbound_message', onInbound);
+    };
+  }, [selectedLead?.id, fetchMessages, socket]);
 
-  const handleScroll = () => {
-    if (!scrollRef.current) return;
-    const { scrollTop, scrollHeight, clientHeight } = scrollRef.current;
-    isUserScrolledUp.current = scrollHeight - (scrollTop + clientHeight) > 120;
-  };
+  useEffect(() => {
+    if (!selectedFile || !(selectedFile.type?.startsWith('image') || selectedFile.type?.startsWith('audio'))) { setFilePreviewUrl(null); return undefined; }
+    const url = URL.createObjectURL(selectedFile);
+    setFilePreviewUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [selectedFile]);
 
-  // Group messages by date
+  useEffect(() => () => clearInterval(timerRef.current), []);
+
+  // 24h customer-service window from the last INBOUND message
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => { const t = setInterval(() => setNow(Date.now()), 30000); return () => clearInterval(t); }, []);
+  const windowInfo = useMemo(() => {
+    const lastInbound = [...messages].reverse().find(m => m.direction === 'inbound' && m.mediaType !== 'reaction');
+    if (!lastInbound) return { open: false, label: 'No reply window — send a template' };
+    const msLeft = new Date(lastInbound.createdAt).getTime() + 24 * 3600 * 1000 - now;
+    if (msLeft <= 0) return { open: false, label: '24h window closed — send a template' };
+    const h = Math.floor(msLeft / 3600000);
+    const m = Math.floor((msLeft % 3600000) / 60000);
+    return { open: true, urgent: msLeft < 3600000, label: `${h}h ${m}m left to reply free` };
+  }, [messages, now]);
+
   const groupedMessages = useMemo(() => {
-    const groups = {};
+    const groups = [];
     messages.forEach(msg => {
-      const dateKey = formatDateLabel(msg.createdAt);
-      if (!groups[dateKey]) groups[dateKey] = [];
-      groups[dateKey].push(msg);
+      const label = formatDateLabel(msg.createdAt);
+      const last = groups[groups.length - 1];
+      if (last && last.label === label) last.items.push(msg);
+      else groups.push({ label, items: [msg] });
     });
     return groups;
   }, [messages]);
 
-  // Send message
-  const handleSend = async (e, forcedText = null) => {
+  // ───────────── quick replies ( / trigger ) ─────────────
+  const slashQuery = useMemo(() => {
+    const m = newMessage.match(/(?:^|\s)\/([\w඀-෿-]*)$/);
+    return m ? m[1].toLowerCase() : null;
+  }, [newMessage]);
+
+  const qrSuggestions = useMemo(() => {
+    if (slashQuery === null) return [];
+    return quickReplies.filter(q => q.name.toLowerCase().includes(slashQuery)).slice(0, 8);
+  }, [slashQuery, quickReplies]);
+
+  useEffect(() => { setQrSuggestIndex(0); }, [slashQuery]);
+
+  const dataUrlToFile = async (dataUrl, baseName) => {
+    const blob = await (await fetch(dataUrl)).blob();
+    const mime = blob.type || 'application/octet-stream';
+    let ext = (mime.split('/')[1] || 'bin').split(';')[0];
+    if (ext === 'mpeg') ext = 'mp3';
+    if (ext === 'plain') ext = 'txt';
+    return new File([blob], `${baseName}.${ext}`, { type: mime });
+  };
+
+  const applyQuickReply = async (qr) => {
+    const before = newMessage.replace(/(?:^|\s)\/[\w඀-෿-]*$/, (m) => (m.startsWith(' ') ? ' ' : ''));
+    setNewMessage(`${before}${qr.message || ''}`);
+    if (qr.attachment) {
+      try { setSelectedFile(await dataUrlToFile(qr.attachment, qr.name)); }
+      catch (e) { toast.error('Could not load the quick reply attachment'); }
+    }
+  };
+
+  const readFileAsDataUrl = (file) => new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(r.result);
+    r.onerror = reject;
+    r.readAsDataURL(file);
+  });
+
+  const saveQuickReply = async (e) => {
+    e.preventDefault();
+    const name = qrForm.name.trim().replace(/^\/+/, '').replace(/\s+/g, '_');
+    if (!name) return toast.error('Give the quick reply a short name (used after /)');
+    if (!qrForm.message.trim() && !qrForm.attachment) return toast.error('Add a message or an attachment');
+    if (quickReplies.some(q => q.name.toLowerCase() === name.toLowerCase() && q.id !== qrForm.id)) {
+      return toast.error(`/${name} already exists`);
+    }
+    setQrSaving(true);
+    try {
+      const payload = { name, message: qrForm.message, attachment: qrForm.attachment || undefined, removeAttachment: !qrForm.attachment };
+      if (qrForm.id) {
+        const res = await axios.put(`/coordinator-crm/quick-replies/${qrForm.id}`, payload, { headers: authHeaders() });
+        setQuickReplies(prev => prev.map(q => (q.id === qrForm.id ? res.data : q)));
+        toast.success(`/${name} updated`);
+      } else {
+        const res = await axios.post('/coordinator-crm/quick-replies', payload, { headers: authHeaders() });
+        setQuickReplies(prev => [res.data, ...prev]);
+        toast.success(`/${name} saved`);
+      }
+      setQrForm({ id: null, name: '', message: '', attachment: null, attachmentName: '' });
+    } catch (err) {
+      toast.error(err.response?.data?.error || 'Failed to save quick reply');
+    } finally {
+      setQrSaving(false);
+    }
+  };
+
+  const deleteQuickReply = async (qr) => {
+    if (!window.confirm(`Delete /${qr.name}?`)) return;
+    try {
+      await axios.delete(`/coordinator-crm/quick-replies/${qr.id}`, { headers: authHeaders() });
+      setQuickReplies(prev => prev.filter(q => q.id !== qr.id));
+      if (qrForm.id === qr.id) setQrForm({ id: null, name: '', message: '', attachment: null, attachmentName: '' });
+      toast.success('Deleted');
+    } catch (e) { toast.error('Failed to delete'); }
+  };
+
+  // ───────────── send ─────────────
+  const pickFile = (file) => {
+    if (!file) return;
+    if (file.size > MAX_UPLOAD_MB * 1024 * 1024) return toast.error(`File is larger than ${MAX_UPLOAD_MB} MB`);
+    setSelectedFile(file);
+  };
+
+  const handleSend = async (e, opts = {}) => {
     if (e) e.preventDefault();
-    if (isSendingRef.current) return;
-    const textToSend = forcedText || newMessage;
-    if (!textToSend.trim() && !selectedFile) return;
+    if (isSendingRef.current || !selectedLead?.id) return;
+    const text = (opts.text ?? newMessage).trim();
+    const file = opts.file ?? selectedFile;
+    if (!text && !file && !opts.template) return;
 
     isSendingRef.current = true;
     setIsSending(true);
     const targetLeadId = selectedLead.id;
-
     try {
       const formData = new FormData();
       formData.append('leadId', targetLeadId);
       formData.append('senderName', user.firstName || 'Staff');
-      
-      const cleanMessage = textToSend.replace(/^\[Replying to: ".*?"\]\n\n/, '');
-      formData.append('message', cleanMessage);
-      
-      if (replyingTo) {
+      formData.append('message', text);
+      if (opts.template) {
+        formData.append('isTemplate', 'true');
+        formData.append('templateName', opts.template.name);
+        formData.append('templateLanguage', opts.template.language || 'en');
+        formData.append('localUIMessage', opts.template.text || `[Template] ${opts.template.name}`);
+      } else if (replyingTo) {
         if (replyingTo.metaMessageId) formData.append('replyToMetaId', replyingTo.metaMessageId);
-        const quotedText = (replyingTo.message || 'Media').replace(/\n/g, ' ').substring(0, 30);
-        formData.append('localUIMessage', `[Replying to: "${quotedText}..."]\n\n${cleanMessage}`);
+        const quoted = splitQuote(replyingTo.message || '').body;
+        const q = (PLACEHOLDER_TEXTS.includes(quoted) || !quoted ? 'Media' : quoted).replace(/\n/g, ' ').substring(0, 40);
+        formData.append('localUIMessage', `[Replying to: "${q}..."]\n\n${text}`);
       } else {
-        formData.append('localUIMessage', cleanMessage);
+        formData.append('localUIMessage', text);
       }
+      if (file && !opts.template) formData.append('media', file);
 
-      if (selectedFile) {
-        formData.append('media', selectedFile);
+      const res = await axios.post('/coordinator-crm/messages', formData, { headers: { ...authHeaders(), 'Content-Type': 'multipart/form-data' } });
+      if (selectedLead?.id === targetLeadId && res.data) setMessages(prev => [...prev, { ...res.data, reactions: [] }]);
+      if (!opts.keepComposer) {
+        setNewMessage('');
+        setSelectedFile(null);
       }
-
-      const token = localStorage.getItem('token');
-      const res = await axios.post('/coordinator-crm/messages', formData, {
-        headers: {
-          'Content-Type': 'multipart/form-data',
-          'Authorization': `Bearer ${token}`
-        }
-      });
-
-      if (selectedLead.id === targetLeadId) {
-        setMessages(prev => [...prev, res.data]);
-      }
-      setNewMessage('');
       setReplyingTo(null);
-      setSelectedFile(null);
       isUserScrolledUp.current = false;
-      setTimeout(() => {
-        if (scrollRef.current) scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
-      }, 100);
+      scrollToBottom(true);
     } catch (err) {
-      toast.error("Failed to send message");
+      toast.error(err.response?.data?.error || 'Failed to send message', { duration: 5000 });
     } finally {
       isSendingRef.current = false;
       setIsSending(false);
     }
   };
 
-  // Audio recording
+  // ───────────── voice notes (iPhone + Android) ─────────────
+  // Browsers record webm (Chrome/Android), ogg (Firefox) or mp4 (Safari/iPhone).
+  // The server converts every voice note to OGG/Opus and uploads it to WhatsApp,
+  // which is the format both iPhone and Android WhatsApp play as a voice note.
+  const pickRecorderMime = () => {
+    if (typeof MediaRecorder === 'undefined') return '';
+    const options = ['audio/ogg;codecs=opus', 'audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/aac'];
+    return options.find(t => MediaRecorder.isTypeSupported?.(t)) || '';
+  };
+
   const startRecording = async () => {
-    if (!navigator.mediaDevices?.getUserMedia) {
-      toast.error("Microphone is blocked! Check browser permissions.");
+    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
+      toast.error('Voice recording needs HTTPS and microphone permission');
       return;
     }
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      let options = {};
-      if (MediaRecorder.isTypeSupported('audio/webm')) options = { mimeType: 'audio/webm' };
-      else if (MediaRecorder.isTypeSupported('audio/mp4')) options = { mimeType: 'audio/mp4' };
-
-      const recorder = new MediaRecorder(stream, options);
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+      const mimeType = pickRecorderMime();
+      const recorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
       audioChunks.current = [];
-      recorder.ondataavailable = (e) => {
-        if (e.data.size > 0) audioChunks.current.push(e.data);
-      };
+      discardRecordingRef.current = false;
+      recorder.ondataavailable = (ev) => { if (ev.data.size > 0) audioChunks.current.push(ev.data); };
       recorder.onstop = () => {
-        const mime = recorder.mimeType || 'audio/mp4';
-        const ext = mime.includes('mp4') ? 'mp4' : 'webm';
+        stream.getTracks().forEach(t => t.stop());
+        if (discardRecordingRef.current || audioChunks.current.length === 0) return;
+        const mime = recorder.mimeType || mimeType || 'audio/webm';
+        const ext = mime.includes('mp4') || mime.includes('aac') ? 'm4a' : mime.includes('ogg') ? 'ogg' : 'webm';
         const blob = new Blob(audioChunks.current, { type: mime });
-        const file = new File([blob], `Voice_Note_${Date.now()}.${ext}`, { type: mime });
-        setSelectedFile(file);
+        setSelectedFile(new File([blob], `voice_note_${Date.now()}.${ext}`, { type: mime }));
       };
-      recorder.start();
-      setMediaRecorder(recorder);
+      recorder.start(250);
+      mediaRecorderRef.current = recorder;
       setIsRecording(true);
       setRecordingDuration(0);
+      clearInterval(timerRef.current);
       timerRef.current = setInterval(() => setRecordingDuration(p => p + 1), 1000);
-    } catch (e) {
-      toast.error("Microphone access denied");
+    } catch (err) {
+      toast.error('Microphone access denied');
     }
   };
 
-  const stopRecording = () => {
-    if (mediaRecorder && mediaRecorder.state !== 'inactive') {
-      mediaRecorder.stop();
-      mediaRecorder.stream.getTracks().forEach(t => t.stop());
-    }
+  const stopRecording = (discard = false) => {
+    discardRecordingRef.current = discard;
+    const rec = mediaRecorderRef.current;
+    if (rec && rec.state !== 'inactive') rec.stop();
     clearInterval(timerRef.current);
     setIsRecording(false);
   };
 
-  // Reactions
+  // ───────────── reactions ─────────────
   const handleReaction = async (msg, emoji) => {
-    setLocalReactions(prev => ({ ...prev, [msg.id]: emoji }));
+    setReactionPickerFor(null);
+    if (!msg.metaMessageId) return toast.error('This message cannot be reacted to');
+    const mine = (msg.reactions || []).find(r => r.from === 'staff');
+    const next = mine?.emoji === emoji ? '' : emoji;
+    setMessages(prev => prev.map(m => {
+      if (m.id !== msg.id) return m;
+      const others = (m.reactions || []).filter(r => r.from !== 'staff');
+      return { ...m, reactions: next ? [...others, { emoji: next, from: 'staff', by: user.firstName }] : others };
+    }));
     try {
-      const token = localStorage.getItem('token');
-      await axios.post('/coordinator-crm/messages/react', {
-        messageId: msg.id,
-        reaction: emoji,
-        leadId: selectedLead.id
-      }, { headers: { Authorization: `Bearer ${token}` } });
-    } catch (e) {}
-  };
-
-  // Resolve chat
-  const handleResolveChat = async () => {
-    try {
-      const token = localStorage.getItem('token');
-      await axios.post('/coordinator-crm/leads/resolve', {
-        leadId: selectedLead.id
-      }, { headers: { Authorization: `Bearer ${token}` } });
-      toast.success("Chat marked as resolved!");
-    } catch (e) {
-      toast.error("Failed to resolve chat");
+      await axios.post('/coordinator-crm/messages/react', { leadId: selectedLead.id, metaMessageId: msg.metaMessageId, emoji: next }, { headers: authHeaders() });
+    } catch (err) {
+      toast.error(err.response?.data?.error || 'Reaction failed');
+      fetchMessages(false);
     }
   };
 
-  // Hand to bot
-  const handleHandToBot = async () => {
-    try {
-      const token = localStorage.getItem('token');
-      await axios.post('/coordinator-crm/leads/hand-to-bot', {
-        leadId: selectedLead.id
-      }, { headers: { Authorization: `Bearer ${token}` } });
-      toast.success("Chat handed to AI bot!");
-    } catch (e) {
-      toast.success("Handed off to AI bot");
-    }
-  };
-
-  // Internal Note Submission
+  // ───────────── internal note ─────────────
   const handleAddInternalNote = async () => {
     if (!noteContent.trim()) return;
     try {
-      const token = localStorage.getItem('token');
-      const noteMsg = `[Internal Note • AI/Staff]\n${noteContent.trim()}`;
-      await axios.post('/coordinator-crm/messages', {
-        leadId: selectedLead.id,
-        senderName: user.firstName || 'Staff',
-        message: noteMsg,
-        isInternalNote: true
-      }, { headers: { Authorization: `Bearer ${token}` } });
-      toast.success("Internal note added");
+      const res = await axios.post('/coordinator-crm/messages', {
+        leadId: selectedLead.id, senderName: user.firstName || 'Staff', message: noteContent.trim(), isInternalNote: true
+      }, { headers: authHeaders() });
+      setMessages(prev => [...prev, { ...res.data, reactions: [] }]);
       setNoteContent('');
       setShowNoteModal(false);
-      fetchMessages(false);
+      scrollToBottom(true);
+      toast.success('Internal note saved (student cannot see it)');
     } catch (e) {
-      toast.error("Failed to add internal note");
+      toast.error('Failed to add note');
     }
   };
 
-  // Render individual message content
-  const renderMessageBubble = (msg, idx) => {
-    const isOutbound = msg.direction === 'outbound';
-    const text = msg.message || '';
-    const isInternalNote = text.includes('[Internal Note') || msg.isInternalNote;
-    const isMissedCall = text.toLowerCase().includes('missed call');
-    const isAutoAssign = text.toLowerCase().includes('customer assigned to') || text.toLowerCase().includes('auto-assign');
-    const isHandOff = text.toLowerCase().includes('handed off') || text.toLowerCase().includes('ai bot handed off');
+  const handleMarkUnread = async () => {
+    try {
+      await axios.post('/coordinator-crm/leads/bulk-action', { action: 'MARK_UNREAD', leadIds: [selectedLead.id] }, { headers: authHeaders() });
+      toast.success('Marked as unread');
+      onClose?.();
+    } catch (e) { toast.error('Failed'); }
+  };
 
-    // 1. SYSTEM AUTO-ASSIGN OR HAND-OFF EVENT (Centered Pill)
-    if (isAutoAssign || isHandOff) {
+  // ───────────── render helpers ─────────────
+  const subText = isDark ? 'text-[#8696a0]' : 'text-[#667781]';
+
+  const renderMedia = (msg, outbound) => {
+    if (!msg.mediaUrl) return null;
+    const src = mediaSrc(msg.mediaUrl);
+    const kind = mediaKind(msg);
+    const fileName = decodeURIComponent(String(msg.mediaUrl).split('/').pop() || 'Document');
+    if (kind === 'sticker') return <img src={src} alt="sticker" className="w-32 h-32 object-contain drop-shadow-md" loading="lazy" />;
+    if (kind === 'image') {
       return (
-        <div key={idx} className="my-2.5 flex justify-center select-none px-4">
-          <div className="bg-slate-200/80 dark:bg-[#182229] border border-slate-300 dark:border-[#222d34] text-slate-700 dark:text-slate-300 px-4 py-1.5 rounded-full text-[11px] font-medium text-center shadow-2xs max-w-lg leading-relaxed">
+        <button type="button" onClick={() => setLightbox(src)} className="block mb-1 rounded-lg overflow-hidden">
+          <img src={src} alt="attachment" className="max-h-72 max-w-[280px] w-full object-cover rounded-lg" loading="lazy" />
+        </button>
+      );
+    }
+    if (kind === 'video') return <video src={src} controls preload="metadata" className="max-w-[300px] w-full rounded-lg mb-1" />;
+    if (kind === 'audio') return <VoicePlayer src={src} isDark={isDark} outbound={outbound} />;
+    return (
+      <a href={src} target="_blank" rel="noreferrer" className={`flex items-center gap-3 p-2.5 mb-1 rounded-xl min-w-[220px] ${isDark ? 'bg-black/20 hover:bg-black/30' : 'bg-black/5 hover:bg-black/10'}`}>
+        {kind === 'pdf' ? <FaFilePdf className="text-rose-500" size={26} /> : fileIcon(fileName)}
+        <div className="min-w-0 flex-1">
+          <div className="text-xs font-bold truncate">{msg.message && !PLACEHOLDER_TEXTS.includes(msg.message) ? splitQuote(msg.message).body.split('\n')[0] : fileName}</div>
+          <div className={`text-[10px] uppercase ${subText}`}>{kind === 'pdf' ? 'PDF' : fileName.split('.').pop()} · tap to open</div>
+        </div>
+        <FaDownload size={12} className={subText} />
+      </a>
+    );
+  };
+
+  const renderBubble = (msg) => {
+    const text = msg.message || '';
+    const outbound = msg.direction === 'outbound';
+    const isNote = msg.senderType === 'INTERNAL_NOTE' || text.startsWith('[Internal Note');
+    const isSystem = msg.senderType === 'SYSTEM_EVENT' || /customer assigned to|auto-assign|handed off/i.test(text);
+    const isMissedCall = /missed call/i.test(text) && !msg.mediaUrl;
+
+    if (isSystem) {
+      return (
+        <div key={msg.id} className="my-2.5 flex justify-center px-4">
+          <div className={`px-4 py-1.5 rounded-full text-[11px] font-medium text-center ${isDark ? 'bg-[#182229] text-slate-300' : 'bg-white/90 text-slate-600 shadow-sm'}`}>
             {text.replace(/^\[.*?\]\s*/, '')}
           </div>
         </div>
       );
     }
-
-    // 2. MISSED CALL PILL
     if (isMissedCall) {
       return (
-        <div key={idx} className="my-2 flex justify-center select-none">
-          <span className="bg-rose-100 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800/50 text-rose-700 dark:text-rose-300 px-3.5 py-1 rounded-full text-xs font-semibold shadow-2xs flex items-center gap-1.5">
-            <Phone size={11} className="text-rose-600" />
-            {text}
+        <div key={msg.id} className="my-2 flex justify-center">
+          <span className="bg-rose-100 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800/50 text-rose-700 dark:text-rose-300 px-3.5 py-1 rounded-full text-xs font-semibold flex items-center gap-1.5">
+            <Phone size={11} /> {text}
           </span>
         </div>
       );
     }
-
-    // 3. INTERNAL NOTE CARD (Yellow dashed card)
-    if (isInternalNote) {
+    if (isNote) {
+      const header = text.match(/^\[Internal Note(?: • ([^\]]+))?\]/);
       return (
-        <div key={idx} className="my-3 mx-auto max-w-xl w-full">
-          <div className="bg-[#fef9c3] dark:bg-[#36240d] border border-[#fde047] dark:border-[#b45309] border-dashed rounded-xl p-3 text-xs text-[#713f12] dark:text-[#fef08a] shadow-xs">
-            <div className="flex items-center justify-between font-bold text-[11px] uppercase tracking-wider mb-1 text-amber-800 dark:text-amber-400">
-              <span className="flex items-center gap-1.5">
-                <StickyNote size={12} /> Internal note • AI bot • customer cannot see
-              </span>
+        <div key={msg.id} className="my-3 mx-auto max-w-xl w-full px-2">
+          <div className="bg-amber-50 dark:bg-[#36240d] border border-amber-300 dark:border-amber-700 border-dashed rounded-xl p-3 text-xs text-amber-900 dark:text-amber-100">
+            <div className="flex items-center justify-between font-bold text-[10.5px] uppercase tracking-wider mb-1 text-amber-700 dark:text-amber-400">
+              <span className="flex items-center gap-1.5"><StickyNote size={12} /> Internal note · {header?.[1] || msg.senderName || 'Staff'} · student can’t see</span>
+              <span className="font-medium normal-case">{fmtTime(msg.createdAt)}</span>
             </div>
-            <p className="font-semibold text-xs mb-0.5">AI summary • needs you</p>
-            <p className="text-[11.5px] leading-relaxed whitespace-pre-wrap opacity-90">
-              {text.replace(/^\[Internal Note.*?\]\n*/, '')}
-            </p>
+            <p className="whitespace-pre-wrap leading-relaxed">{text.replace(/^\[Internal Note.*?\]\n*/, '')}</p>
           </div>
         </div>
       );
     }
 
-    // 4. REGULAR OUTBOUND MESSAGE (AI bot, Staff, Auto-reply)
-    if (isOutbound) {
-      const isAiBot = msg.senderType === 'AI_BOT' || text.startsWith('AI bot:');
-      const isAutoReply = msg.senderType === 'SYSTEM' || text.startsWith('Auto-reply:');
-      const senderHeader = isAiBot ? 'AI bot' : isAutoReply ? 'Auto-reply' : (msg.senderName || 'Janith Karunarathne');
+    const kind = msg.mediaUrl ? mediaKind(msg) : null;
+    const { quote, body } = splitQuote(text);
+    const showBody = body && !(msg.mediaUrl && (PLACEHOLDER_TEXTS.includes(body) || kind === 'file' || kind === 'pdf' || kind === 'sticker'));
+    const isSticker = kind === 'sticker';
+    const senderHeader = outbound
+      ? (msg.senderType === 'AI_BOT' ? 'AI bot' : msg.senderType === 'SYSTEM' ? 'Auto-reply' : (msg.senderName || 'Staff'))
+      : null;
+    const reactions = msg.reactions || [];
 
-      return (
-        <div key={idx} className="flex flex-col mb-2 group w-full">
-          <div className="flex items-start gap-1.5 ml-auto justify-end max-w-[88%] sm:max-w-[72%]">
-            <div className="relative group/bubble">
-              <WhatsAppTailOut isDark={isDark} />
-              <div className={`px-3.5 py-2 text-[13.5px] select-text relative leading-relaxed rounded-2xl rounded-tr-none shadow-xs ${
-                isDark 
-                  ? 'bg-[#005c4b] text-[#e9edef] border border-[#005c4b]' 
-                  : 'bg-[#d9fdd3] text-[#111b21] border border-[#c7f0bf]'
-              }`}>
-                {/* Sender Header */}
-                <div className={`text-[11px] font-bold mb-0.5 ${
-                  isAiBot ? 'text-emerald-700 dark:text-emerald-300' : isAutoReply ? 'text-teal-700 dark:text-teal-300' : 'text-[#008069] dark:text-[#25d366]'
-                }`}>
-                  {senderHeader}
-                </div>
+    const bubbleBase = isSticker
+      ? 'bg-transparent'
+      : outbound
+        ? (isDark ? 'bg-[#005c4b] text-[#e9edef]' : 'bg-[#d9fdd3] text-[#111b21]')
+        : (isDark ? 'bg-[#202c33] text-[#e9edef]' : 'bg-white text-[#111b21]');
 
-                {/* Media if present */}
-                {msg.mediaUrl && (
-                  <div className="mb-1 rounded-lg overflow-hidden">
-                    <img src={msg.mediaUrl} alt="Attached" className="max-h-56 object-cover rounded-lg" />
-                  </div>
-                )}
-
-                {/* Text Content */}
-                <p className="whitespace-pre-wrap">{text.replace(/^(AI bot:|Auto-reply:)\s*/, '')}</p>
-
-                {/* Timestamp & double checks */}
-                <span className={`text-[10px] float-right mt-1 ml-2 select-none flex items-center gap-1 font-medium ${
-                  isDark ? 'text-[#8696a0]' : 'text-[#667781]'
-                }`}>
-                  {new Date(msg.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                  <span className="text-sky-500 font-bold">✓✓</span>
-                </span>
-              </div>
-            </div>
-          </div>
-        </div>
-      );
-    }
-
-    // 5. REGULAR INBOUND MESSAGE (Customer message - Left aligned white bubble)
     return (
-      <div key={idx} className="flex flex-col mb-2 group w-full">
-        <div className="flex items-start gap-1.5 mr-auto justify-start max-w-[88%] sm:max-w-[72%]">
-          <div className="relative group/bubble">
-            <WhatsAppTailIn isDark={isDark} />
-            <div className={`px-3.5 py-2 text-[13.5px] select-text relative leading-relaxed rounded-2xl rounded-tl-none shadow-xs ${
-              isDark 
-                ? 'bg-[#202c33] text-[#e9edef] border border-white/5' 
-                : 'bg-white text-[#111b21] border border-slate-200/60'
-            }`}>
-              {/* Media if present */}
-              {msg.mediaUrl && (
-                <div className="mb-1 rounded-lg overflow-hidden">
-                  <img src={msg.mediaUrl} alt="Attached" className="max-h-56 object-cover rounded-lg" />
-                </div>
-              )}
-
-              <p className="whitespace-pre-wrap">{text}</p>
-
-              <span className={`text-[10px] float-right mt-1 ml-2 select-none font-medium ${
-                isDark ? 'text-[#8696a0]' : 'text-[#667781]'
-              }`}>
-                {new Date(msg.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-              </span>
+      <div key={msg.id} className={`flex w-full mb-1.5 ${outbound ? 'justify-end' : 'justify-start'} ${reactions.length ? 'mb-4' : ''}`}>
+        <div className={`group relative flex items-center gap-1 max-w-[86%] sm:max-w-[70%] ${outbound ? 'flex-row-reverse' : ''}`}>
+          <div className={`relative px-2.5 py-1.5 text-[13.5px] leading-relaxed rounded-xl shadow-sm select-text ${bubbleBase} ${outbound ? 'rounded-tr-sm' : 'rounded-tl-sm'}`}>
+            {senderHeader && !isSticker && (
+              <div className={`text-[11px] font-bold mb-0.5 ${isDark ? 'text-[#25d366]' : 'text-[#008069]'}`}>{senderHeader}</div>
+            )}
+            {quote && (
+              <div className={`mb-1 px-2.5 py-1.5 rounded-lg border-l-4 text-[12px] ${outbound ? 'border-emerald-700' : 'border-sky-500'} ${isDark ? 'bg-black/25 text-slate-300' : 'bg-black/5 text-slate-600'}`}>
+                <div className={`text-[10.5px] font-bold ${outbound ? 'text-emerald-700 dark:text-emerald-300' : 'text-sky-600'}`}>{outbound ? 'Student' : 'You'}</div>
+                <div className="line-clamp-2">{quote}</div>
+              </div>
+            )}
+            {renderMedia(msg, outbound)}
+            {showBody && <p className="whitespace-pre-wrap break-words px-0.5">{body}</p>}
+            <div className={`flex items-center justify-end gap-1 text-[10px] mt-0.5 select-none ${isSticker ? 'bg-black/40 text-white rounded-full px-1.5 w-fit ml-auto' : subText}`}>
+              {fmtTime(msg.createdAt)}
+              {outbound && <CheckCheck size={13} className={msg.metaMessageId ? 'text-sky-500' : ''} />}
             </div>
+
+            {reactions.length > 0 && (
+              <div className={`absolute -bottom-3.5 ${outbound ? 'right-2' : 'left-2'} flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[13px] shadow border ${isDark ? 'bg-[#202c33] border-[#0b141a]' : 'bg-white border-slate-100'}`}
+                title={reactions.map(r => `${r.emoji} ${r.from === 'customer' ? 'Student' : r.by || 'Staff'}`).join('\n')}>
+                {reactions.map((r, i) => <span key={i}>{r.emoji}</span>)}
+                {reactions.length > 1 && <span className={`text-[10px] ml-0.5 ${subText}`}>{reactions.length}</span>}
+              </div>
+            )}
           </div>
+
+          {/* hover actions */}
+          <div className={`flex items-center gap-0.5 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity ${reactionPickerFor === msg.id ? 'opacity-100' : ''}`}>
+            <button type="button" title="Reply" onClick={() => { setReplyingTo(msg); setReactionPickerFor(null); }}
+              className={`w-7 h-7 rounded-full flex items-center justify-center ${isDark ? 'bg-[#202c33] text-slate-300 hover:text-white' : 'bg-white text-slate-500 hover:text-slate-900'} shadow`}>
+              <FaReply size={11} />
+            </button>
+            {msg.metaMessageId && (
+              <button type="button" title="React" onClick={() => setReactionPickerFor(reactionPickerFor === msg.id ? null : msg.id)}
+                className={`w-7 h-7 rounded-full flex items-center justify-center ${isDark ? 'bg-[#202c33] text-slate-300 hover:text-white' : 'bg-white text-slate-500 hover:text-slate-900'} shadow`}>
+                <SmilePlus size={14} />
+              </button>
+            )}
+          </div>
+
+          {reactionPickerFor === msg.id && (
+            <div className={`absolute z-30 -top-11 ${outbound ? 'right-0' : 'left-0'} flex items-center gap-1 px-2 py-1.5 rounded-full shadow-xl border ${isDark ? 'bg-[#233138] border-white/10' : 'bg-white border-slate-200'}`}>
+              {REACTIONS.map(em => {
+                const active = reactions.some(r => r.from === 'staff' && r.emoji === em);
+                return (
+                  <button key={em} type="button" onClick={() => handleReaction(msg, em)}
+                    className={`text-xl leading-none w-8 h-8 rounded-full hover:scale-125 transition-transform ${active ? 'bg-emerald-500/20' : ''}`}>{em}</button>
+                );
+              })}
+              <button type="button" onClick={() => setReactionPickerFor(null)} className={`ml-1 ${subText}`}><FaTimes size={11} /></button>
+            </div>
+          )}
         </div>
       </div>
     );
   };
 
-  return (
-    <div className={`flex-1 min-w-[340px] h-full flex flex-col rounded-2xl overflow-hidden shadow-xl border relative select-text transition-colors duration-200 ${
-      isDark ? 'bg-slate-900/80 backdrop-blur-xl border-white/10 text-white' : 'bg-white border-slate-200 text-[#111b21]'
-    }`}>
-      {/* Background Doodle Wallpaper */}
-      <WhatsAppDoodlePattern isDark={isDark} />
+  const btnSoft = isDark
+    ? 'bg-[#111b21] hover:bg-[#2a3942] text-slate-200 border-white/10'
+    : 'bg-white hover:bg-slate-50 text-slate-700 border-slate-300';
 
-      {/* 1. WHATSAPP HEADER (matching user screenshot) */}
-      <div className={`px-4 py-2.5 flex items-center justify-between border-b z-20 shrink-0 transition-colors ${
-        isDark ? 'bg-slate-900/95 border-white/10' : 'bg-[#f0f2f5] border-[#e9edef]'
-      }`}>
-        {/* Left: Avatar & Contact Info */}
-        <div 
-          className="flex items-center gap-3 min-w-0 cursor-pointer"
-          onClick={() => setShowRightPanel?.(prev => !prev)}
-          title="Click to toggle Contact Info"
-        >
+  // ───────────── UI ─────────────
+  return (
+    <div
+      className={`flex-1 min-w-[340px] h-full flex flex-col rounded-2xl overflow-hidden shadow-xl border relative transition-colors ${isDark ? 'bg-[#0b141a] border-white/10 text-white' : 'bg-[#efeae2] border-slate-200 text-[#111b21]'}`}
+      onDragOver={(e) => e.preventDefault()}
+      onDrop={(e) => { e.preventDefault(); pickFile(e.dataTransfer.files?.[0]); }}
+    >
+      <div className="absolute inset-0 pointer-events-none" style={{ backgroundImage: `url(${isDark ? '/whatsapp-bg-dark.png' : '/whatsapp-bg-light.png'})`, backgroundSize: '412px', opacity: isDark ? 0.3 : 0.5 }} />
+
+      {/* HEADER */}
+      <div className={`px-4 py-2.5 flex items-center justify-between border-b z-20 shrink-0 ${isDark ? 'bg-[#202c33] border-white/5' : 'bg-[#f0f2f5] border-[#e9edef]'}`}>
+        <button type="button" className="flex items-center gap-3 min-w-0 flex-1 text-left mr-2" onClick={() => setShowRightPanel?.(p => !p)} title="Contact info">
           <div className="relative shrink-0">
             {contactAvatarUrl ? (
-              <img 
-                src={contactAvatarUrl} 
-                alt={displayName} 
-                className="w-10 h-10 rounded-full object-cover shadow-xs border border-white/10"
-                onError={(e) => {
-                  e.currentTarget.style.display = 'none';
-                  if (e.currentTarget.nextElementSibling) {
-                    e.currentTarget.nextElementSibling.classList.remove('hidden');
-                  }
-                }}
-              />
+              <img src={contactAvatarUrl} alt="" className="w-10 h-10 rounded-full object-cover"
+                onError={(e) => { e.currentTarget.style.display = 'none'; e.currentTarget.nextElementSibling?.classList.remove('hidden'); }} />
             ) : null}
-            <div className={`${contactAvatarUrl ? 'hidden ' : ''}w-10 h-10 rounded-full ${avatarColors.bg} text-white flex items-center justify-center font-bold text-sm border ${avatarColors.border} shadow-md`}>
-              {avatarInitials}
-            </div>
+            <div className={`${contactAvatarUrl ? 'hidden ' : ''}w-10 h-10 rounded-full ${avatarColors.bg} text-white flex items-center justify-center font-bold text-sm`}>{avatarInitials}</div>
           </div>
-
-          <div className="min-w-0 flex-1">
-            <h3 className={`font-bold text-sm leading-tight truncate ${isDark ? 'text-white' : 'text-[#111b21]'}`}>
+          <div className="min-w-0">
+            <h3 className={`font-bold text-sm leading-tight truncate flex items-center gap-1.5 ${isDark ? 'text-white' : 'text-[#111b21]'}`}>
               {displayName}
+              {selectedLead?.webUser && <span className="text-[9px] font-black uppercase tracking-wide bg-sky-500/15 text-sky-600 dark:text-sky-400 px-1.5 py-0.5 rounded">Web</span>}
             </h3>
-            <div className="flex items-center gap-1.5 mt-0.5 text-xs truncate">
-              <span className="text-amber-400 font-semibold flex items-center gap-1 shrink-0">
-                <FaClock size={10} /> 17h 15m
-              </span>
-              <span className={`text-[11px] truncate hidden md:inline ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-                • Free replies window open
+            <div className="flex items-center gap-1.5 mt-0.5 text-[11px] truncate">
+              <span className={`font-semibold flex items-center gap-1 ${!windowInfo.open ? 'text-rose-500' : windowInfo.urgent ? 'text-amber-500' : 'text-emerald-600 dark:text-emerald-400'}`}>
+                <FaClock size={9} /> {windowInfo.label}
               </span>
             </div>
           </div>
-        </div>
+        </button>
 
-        {/* Right: Actions Row (Call, Resolve, Hand to bot, Note, Close, Theme Toggle) */}
         <div className="flex items-center gap-1.5 shrink-0">
-          {/* THEME TOGGLE (☀️ / 🌙) */}
-          <button 
-            type="button"
-            onClick={toggleTheme}
-            title={isDark ? "Switch to Light Mode" : "Switch to Dark Mode"}
-            className={`p-2 rounded-full text-xs font-semibold flex items-center justify-center transition-colors border shadow-xs ${
-              isDark 
-                ? 'bg-[#111b21] hover:bg-[#2a3942] text-amber-400 border-white/10' 
-                : 'bg-white hover:bg-slate-100 text-slate-700 border-slate-300'
-            }`}
-          >
-            {isDark ? <FaSun size={13} className="text-amber-400" /> : <FaMoon size={13} className="text-slate-600" />}
+          <button type="button" onClick={() => { const n = isDark ? 'light' : 'dark'; setChatTheme(n); localStorage.setItem('free_seminar_chat_theme', n); }}
+            title="Chat theme" className={`hidden xl:block p-2 rounded-full border ${btnSoft}`}>
+            {isDark ? <FaSun size={13} className="text-amber-400" /> : <FaMoon size={13} />}
           </button>
-
-          {/* CALL BUTTON (Green Pill) */}
-          <button 
-            type="button"
-            onClick={() => {
-              if (startOutboundCall) {
-                startOutboundCall({ 
-                  lead: selectedLead, 
-                  businessId: selectedLead?.batch?.businessId || businessId, 
-                  campaignType: 'FREE_SEMINAR' 
-                });
-              } else {
-                setShowDialerModal(true);
-              }
-            }} 
-            className="bg-[#00a884] hover:bg-[#02906f] text-white text-xs font-bold px-3 py-1.5 rounded-full flex items-center gap-1.5 shadow-xs transition-all active:scale-95 cursor-pointer"
-          >
+          <button type="button"
+            onClick={() => (startOutboundCall
+              ? startOutboundCall({ lead: selectedLead, businessId: selectedLead?.batch?.businessId || businessId, campaignType: 'FREE_SEMINAR' })
+              : setShowDialerModal(true))}
+            className="bg-[#00a884] hover:bg-[#02906f] text-white text-xs font-bold px-3 py-1.5 rounded-full flex items-center gap-1.5 active:scale-95">
             <Phone size={12} /> Call
           </button>
-
-          {/* RESOLVE BUTTON */}
-          <button 
-            type="button"
-            onClick={handleResolveChat}
-            title="Mark Resolved"
-            className={`text-xs font-semibold px-2.5 py-1.5 rounded-full border transition-colors shadow-xs ${
-              isDark 
-                ? 'bg-[#111b21] hover:bg-[#2a3942] text-slate-200 border-white/10' 
-                : 'bg-white hover:bg-slate-100 text-slate-700 border-slate-300'
-            }`}
-          >
-            Resolve
-          </button>
-
-          {/* HAND TO BOT BUTTON */}
-          <button 
-            type="button"
-            onClick={handleHandToBot}
-            title="Hand to AI Bot"
-            className={`text-xs font-semibold px-2.5 py-1.5 rounded-full border transition-colors shadow-xs flex items-center gap-1.5 ${
-              isDark 
-                ? 'bg-[#111b21] hover:bg-[#2a3942] text-slate-200 border-white/10' 
-                : 'bg-white hover:bg-slate-100 text-slate-700 border-slate-300'
-            }`}
-          >
-            <Sparkles size={12} className="text-amber-400" /> <span className="hidden xl:inline">Hand to bot</span>
-          </button>
-
-          {/* NOTE BUTTON */}
-          <button 
-            type="button"
-            onClick={() => setShowNoteModal(true)}
-            title="Add Internal Note"
-            className={`p-2 rounded-full border transition-colors ${
-              isDark 
-                ? 'bg-[#111b21] hover:bg-[#2a3942] text-slate-300 border-white/10' 
-                : 'bg-white hover:bg-slate-100 text-slate-600 border-slate-300'
-            }`}
-          >
-            <StickyNote size={14} />
-          </button>
-
-          {/* TOGGLE CONTACT INFO RIGHT PANEL */}
-          <button 
-            type="button"
-            onClick={() => setShowRightPanel?.(!showRightPanel)}
-            title={showRightPanel ? "Hide Contact Details" : "Show Contact Details"}
-            className={`p-2 rounded-full border transition-colors ${
-              showRightPanel 
-                ? 'bg-[#00a884]/20 border-[#00a884]/50 text-[#00a884]' 
-                : isDark ? 'bg-[#111b21] hover:bg-[#2a3942] text-slate-300 border-white/10' : 'bg-white hover:bg-slate-100 text-slate-600 border-slate-300'
-            }`}
-          >
-            <Info size={14} />
-          </button>
-
-          {/* CLOSE / COLLAPSE BUTTON */}
-          <button 
-            type="button"
-            onClick={() => onClose?.()}
-            title="Close Chat"
-            className={`p-2 rounded-full border transition-colors ${
-              isDark 
-                ? 'bg-[#111b21] hover:bg-[#2a3942] text-slate-300 border-white/10' 
-                : 'bg-white hover:bg-slate-100 text-slate-600 border-slate-300'
-            }`}
-          >
-            <X size={14} />
-          </button>
+          <button type="button" onClick={() => setShowNoteModal(true)} title="Internal note (student can't see)" className={`p-2 rounded-full border ${btnSoft}`}><StickyNote size={14} /></button>
+          <button type="button" onClick={handleMarkUnread} title="Mark as unread" className={`hidden 2xl:block text-[11px] font-semibold px-2.5 py-1.5 rounded-full border ${btnSoft}`}>Unread</button>
+          <button type="button" onClick={() => setShowRightPanel?.(!showRightPanel)} title="Contact details"
+            className={`p-2 rounded-full border ${showRightPanel ? 'bg-[#00a884]/15 border-[#00a884]/50 text-[#00a884]' : btnSoft}`}><Info size={14} /></button>
+          <button type="button" onClick={() => onClose?.()} title="Close chat" className={`p-2 rounded-full border ${btnSoft}`}><X size={14} /></button>
         </div>
       </div>
 
-      {/* 2. CHAT FEED CONTAINER */}
-      <div 
-        className="flex-1 min-h-0 overflow-y-auto px-4 py-3 custom-scrollbar relative z-10 flex flex-col bg-transparent"
-        ref={scrollRef}
-        onScroll={handleScroll}
-      >
-        <div className="relative z-10 flex flex-col w-full">
-          {/* Top Reply Window Notification Banner */}
-          <div className="my-2 select-none flex justify-center">
-            <div className={`px-4 py-1.5 rounded-lg text-xs font-medium max-w-xl flex items-center justify-center gap-2 shadow-2xs border ${
-              isDark ? 'bg-[#182229] border-[#222d34] text-[#ffd279]' : 'bg-[#ffeecd] border-[#ffecb3] text-[#54656f]'
-            }`}>
-              <FaLock size={10} className="text-amber-500 shrink-0" />
-              <span>WhatsApp Business messages. Reply window: ⏱ 17h 15m (free replies).</span>
-            </div>
+      {/* FEED */}
+      <div ref={scrollRef} onScroll={() => {
+        const el = scrollRef.current;
+        if (el) isUserScrolledUp.current = el.scrollHeight - (el.scrollTop + el.clientHeight) > 120;
+        if (reactionPickerFor) setReactionPickerFor(null);
+      }} className="flex-1 min-h-0 overflow-y-auto px-3 sm:px-6 py-3 custom-scrollbar relative z-10">
+        <div className="flex justify-center my-2">
+          <div className={`px-3 py-1.5 rounded-lg text-[11px] font-medium flex items-center gap-2 ${isDark ? 'bg-[#182229] text-[#ffd279]' : 'bg-[#ffeecd] text-[#54656f]'}`}>
+            <FaLock size={9} className="text-amber-500" /> WhatsApp Business chat · {windowInfo.label}
           </div>
-
-          {/* Messages grouped by date */}
-          {Object.keys(groupedMessages).length === 0 ? (
-            <div className="my-8 text-center text-xs text-slate-400">
-              No messages yet. Send a template or reply to start.
-            </div>
-          ) : (
-            Object.keys(groupedMessages).map(dateLabel => (
-              <React.Fragment key={dateLabel}>
-                {/* Date Pill (TODAY, YESTERDAY, etc.) */}
-                <div className="flex justify-center my-3 select-none">
-                  <span className={`text-[10px] font-bold px-3 py-1 rounded-lg uppercase tracking-wider shadow-2xs border ${
-                    isDark ? 'bg-[#182229] text-[#8696a0] border-[#222d34]' : 'bg-white text-[#54656f] border-slate-200'
-                  }`}>
-                    {dateLabel}
-                  </span>
-                </div>
-
-                {/* Messages in this date */}
-                {groupedMessages[dateLabel].map((msg, idx) => renderMessageBubble(msg, idx))}
-              </React.Fragment>
-            ))
-          )}
         </div>
+
+        {loading && messages.length === 0 ? (
+          <div className="my-10 text-center text-xs text-slate-400 animate-pulse">Loading messages…</div>
+        ) : groupedMessages.length === 0 ? (
+          <div className="my-10 text-center text-xs text-slate-400">No messages yet. Send a template to start.</div>
+        ) : groupedMessages.map(group => (
+          <React.Fragment key={group.label}>
+            <div className="flex justify-center my-3 sticky top-0 z-20">
+              <span className={`text-[10px] font-bold px-3 py-1 rounded-lg uppercase tracking-wider shadow-sm ${isDark ? 'bg-[#182229] text-[#8696a0]' : 'bg-white text-[#54656f]'}`}>{group.label}</span>
+            </div>
+            {group.items.map(renderBubble)}
+          </React.Fragment>
+        ))}
       </div>
 
-      {/* 3. BOTTOM ACTIONS & INPUT AREA */}
-      <div className={`p-3 border-t relative z-20 shrink-0 transition-colors ${
-        isDark ? 'bg-slate-900/95 border-white/10' : 'bg-slate-100/90 border-slate-200'
-      }`}>
-        {/* Quick Action Pills: [Template] [Catalog] [Gallery] */}
-        <div className="flex items-center gap-2 mb-2">
-          <button 
-            type="button"
-            onClick={() => setShowMetaTemplates(true)}
-            className={`px-3 py-1 rounded-full text-xs font-semibold flex items-center gap-1.5 border shadow-2xs transition-colors cursor-pointer ${
-              isDark ? 'bg-[#111b21] hover:bg-[#2a3942] text-slate-200 border-white/10' : 'bg-white hover:bg-slate-50 text-slate-700 border-slate-300'
-            }`}
-          >
-            <FaFileAlt size={11} className="text-[#00a884]" /> Template
-          </button>
-
-          <button 
-            type="button"
-            onClick={() => toast.success("Catalog: Free Seminar 2026 Batch Info")}
-            className={`px-3 py-1 rounded-full text-xs font-semibold flex items-center gap-1.5 border shadow-2xs transition-colors cursor-pointer ${
-              isDark ? 'bg-[#111b21] hover:bg-[#2a3942] text-slate-200 border-white/10' : 'bg-white hover:bg-slate-50 text-slate-700 border-slate-300'
-            }`}
-          >
-            <FaBookOpen size={11} className="text-blue-500" /> Catalog
-          </button>
-
-          <button 
-            type="button"
-            onClick={() => document.getElementById('chat-file-input')?.click()}
-            className={`px-3 py-1 rounded-full text-xs font-semibold flex items-center gap-1.5 border shadow-2xs transition-colors cursor-pointer ${
-              isDark ? 'bg-[#111b21] hover:bg-[#2a3942] text-slate-200 border-white/10' : 'bg-white hover:bg-slate-50 text-slate-700 border-slate-300'
-            }`}
-          >
-            <FaImages size={11} className="text-purple-500" /> Gallery
-          </button>
-        </div>
-
-        {/* Selected file preview pill */}
-        {selectedFile && (
-          <div className="mb-2 p-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/40 flex items-center justify-between text-xs text-emerald-800 dark:text-emerald-300">
-            <span className="truncate font-semibold">{selectedFile.name}</span>
-            <button onClick={() => setSelectedFile(null)} className="p-1 hover:text-red-500 cursor-pointer"><FaTimes /></button>
+      {/* COMPOSER */}
+      <div className={`px-3 pt-2 pb-3 border-t relative z-20 shrink-0 ${isDark ? 'bg-[#202c33] border-white/5' : 'bg-[#f0f2f5] border-slate-200'}`}>
+        {/* slash suggestions */}
+        {qrSuggestions.length > 0 && (
+          <div className={`absolute bottom-full left-3 right-3 mb-2 rounded-2xl shadow-2xl border overflow-hidden ${isDark ? 'bg-[#233138] border-white/10' : 'bg-white border-slate-200'}`}>
+            <div className={`px-3 py-2 text-[10.5px] font-bold uppercase tracking-wider flex items-center justify-between ${subText}`}>
+              <span className="flex items-center gap-1.5"><Zap size={12} className="text-amber-500" /> Quick replies</span>
+              <span className="normal-case font-medium">↑ ↓ to move · Enter to insert</span>
+            </div>
+            {qrSuggestions.map((qr, i) => (
+              <button key={qr.id} type="button" onMouseDown={(e) => { e.preventDefault(); applyQuickReply(qr); }}
+                className={`w-full text-left px-3 py-2 flex items-start gap-3 ${i === qrSuggestIndex ? (isDark ? 'bg-white/10' : 'bg-emerald-50') : ''}`}>
+                <span className="text-xs font-black text-[#00a884] shrink-0">/{qr.name}</span>
+                <span className={`text-xs truncate flex-1 ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>{qr.message || ''}</span>
+                {qr.attachment && <FaPaperclip size={11} className={subText} />}
+              </button>
+            ))}
           </div>
         )}
 
-        {/* Main Input Row */}
-        <form onSubmit={handleSend} className="flex items-center gap-2">
-          {/* File input (hidden) */}
-          <input 
-            type="file" 
-            id="chat-file-input" 
-            className="hidden" 
-            onChange={(e) => { if (e.target.files?.[0]) setSelectedFile(e.target.files[0]); }}
-          />
-
-          {/* Paperclip */}
-          <button 
-            type="button"
-            onClick={() => document.getElementById('chat-file-input')?.click()}
-            className="p-2 rounded-full text-slate-600 hover:text-slate-900 hover:bg-slate-200/60 dark:text-slate-400 dark:hover:text-white dark:hover:bg-white/10 transition-colors cursor-pointer"
-          >
-            <FaPaperclip size={16} />
+        {/* quick action pills */}
+        <div className="flex items-center gap-1.5 mb-2 overflow-x-auto [scrollbar-width:none]">
+          <button type="button" onClick={() => setShowMetaTemplates(true)} className={`px-3 py-1 rounded-full text-xs font-semibold flex items-center gap-1.5 border shrink-0 ${btnSoft}`}>
+            <FaFileAlt size={11} className="text-[#00a884]" /> Template
           </button>
-
-          {/* Microphone */}
-          <button 
-            type="button"
-            onClick={isRecording ? stopRecording : startRecording}
-            className={`p-2 rounded-full transition-colors cursor-pointer ${
-              isRecording ? 'text-rose-500 animate-pulse' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/60 dark:text-slate-400 dark:hover:text-white dark:hover:bg-white/10'
-            }`}
-          >
-            {isRecording ? <FaStop size={16} /> : <FaMicrophone size={16} />}
+          <button type="button" onClick={() => setShowQrManager(true)} className={`px-3 py-1 rounded-full text-xs font-semibold flex items-center gap-1.5 border shrink-0 ${btnSoft}`}>
+            <FaBolt size={11} className="text-amber-500" /> Quick replies <span className={subText}>({quickReplies.length})</span>
           </button>
-          {isRecording && (
-            <span className="text-xs font-bold text-rose-500">{recordingDuration}s</span>
-          )}
+          {quickReplies.slice(0, 6).map(qr => (
+            <button key={qr.id} type="button" onClick={() => applyQuickReply(qr)} title={qr.message || ''}
+              className={`px-2.5 py-1 rounded-full text-[11px] font-bold border shrink-0 ${isDark ? 'border-[#00a884]/40 text-[#25d366] hover:bg-[#00a884]/10' : 'border-emerald-300 text-emerald-700 bg-emerald-50 hover:bg-emerald-100'}`}>
+              /{qr.name}
+            </button>
+          ))}
+        </div>
 
-          {/* Text Input with Singlish Transliteration */}
-          <div className="flex-1 w-full">
-            <ReactTransliterate 
-              renderComponent={(props) => (
-                <textarea 
-                  {...props} 
-                  rows={1}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' && !e.shiftKey) {
-                      e.preventDefault();
-                      handleSend(e);
-                    }
-                  }}
-                  placeholder="Type a message... (Singlish supported)" 
-                  className={`w-full py-2.5 px-4 text-xs rounded-xl outline-none resize-none transition-colors border shadow-xs ${
-                    isDark 
-                      ? 'bg-[#111b21] border-[#2a3942] text-white placeholder-slate-500 focus:border-[#00a884]' 
-                      : 'bg-white border-slate-300 text-slate-900 placeholder-slate-400 focus:border-[#00a884] focus:ring-1 focus:ring-[#00a884]/30'
-                  }`}
-                />
-              )}
-              value={newMessage}
-              onChangeText={(text) => setNewMessage(text)}
-              lang="si"
-              offsetX={0}
-              offsetY={10}
-              containerClassName="w-full"
-            />
+        {replyingTo && (
+          <div className={`mb-2 flex items-stretch rounded-xl overflow-hidden ${isDark ? 'bg-[#111b21]' : 'bg-white'}`}>
+            <div className="w-1 bg-[#00a884]" />
+            <div className="flex-1 px-3 py-2 min-w-0">
+              <div className="text-[11px] font-bold text-[#00a884]">Replying to {replyingTo.direction === 'inbound' ? displayName : 'yourself'}</div>
+              <div className={`text-xs truncate ${subText}`}>{replyingTo.mediaUrl ? `📎 ${mediaKind(replyingTo)}` : ''} {splitQuote(replyingTo.message || '').body}</div>
+            </div>
+            <button type="button" onClick={() => setReplyingTo(null)} className={`px-3 ${subText}`}><FaTimes /></button>
           </div>
+        )}
 
-          {/* Green Send Button */}
-          <button 
-            type="submit"
-            disabled={isSending || (!newMessage.trim() && !selectedFile)}
-            className="w-10 h-10 rounded-full bg-[#00a884] hover:bg-[#02906f] disabled:opacity-50 text-white flex items-center justify-center shrink-0 shadow-xs transition-all active:scale-95 cursor-pointer"
-          >
-            <FaPaperPlane size={14} className="translate-x-[-1px]" />
-          </button>
-        </form>
+        {selectedFile && !isRecording && (
+          <div className={`mb-2 p-2 rounded-xl flex items-center gap-3 ${isDark ? 'bg-[#111b21]' : 'bg-white'}`}>
+            {selectedFile.type?.startsWith('audio') ? <div className="flex-1 flex items-center gap-2"><FaMicrophone className="text-[#00a884] shrink-0" />{filePreviewUrl && <audio src={filePreviewUrl} controls className="h-9 w-full" />}</div>
+              : filePreviewUrl ? <img src={filePreviewUrl} alt="" className="w-12 h-12 rounded-lg object-cover" />
+                : <div className="w-12 h-12 rounded-lg flex items-center justify-center bg-black/5">{fileIcon(selectedFile.name)}</div>}
+            {!selectedFile.type?.startsWith('audio') && (
+              <div className="min-w-0 flex-1">
+                <div className="text-xs font-bold truncate">{selectedFile.name}</div>
+                <div className={`text-[10.5px] ${subText}`}>{(selectedFile.size / 1024).toFixed(0)} KB · add a caption below (optional)</div>
+              </div>
+            )}
+            <button type="button" onClick={() => setSelectedFile(null)} className="p-2 text-slate-400 hover:text-rose-500" title="Remove"><FaTrash size={12} /></button>
+          </div>
+        )}
+
+        {isRecording ? (
+          <div className="flex items-center gap-3">
+            <button type="button" onClick={() => stopRecording(true)} title="Cancel" className="w-10 h-10 rounded-full flex items-center justify-center text-rose-500 hover:bg-rose-500/10"><FaTrash size={15} /></button>
+            <div className={`flex-1 h-11 rounded-full flex items-center gap-3 px-4 ${isDark ? 'bg-[#111b21]' : 'bg-white'}`}>
+              <span className="w-2.5 h-2.5 rounded-full bg-rose-500 animate-pulse" />
+              <span className="text-sm font-bold tabular-nums">{fmtSecs(recordingDuration)}</span>
+              <span className={`text-xs ${subText}`}>Recording voice note…</span>
+            </div>
+            <button type="button" onClick={() => stopRecording(false)} title="Stop" className="w-11 h-11 rounded-full bg-rose-500 text-white flex items-center justify-center"><FaStop size={14} /></button>
+          </div>
+        ) : (
+          <form onSubmit={handleSend} className="flex items-end gap-1.5">
+            <input ref={fileInputRef} type="file" className="hidden"
+              accept="image/*,video/*,audio/*,application/pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.zip"
+              onChange={(e) => { pickFile(e.target.files?.[0]); e.target.value = ''; }} />
+            <div className="relative">
+              <button type="button" onClick={() => setShowComposerEmoji(v => !v)} className={`w-10 h-10 rounded-full flex items-center justify-center ${subText} hover:bg-black/5`} title="Emoji">😊</button>
+              {showComposerEmoji && (
+                <div className={`absolute bottom-12 left-0 grid grid-cols-8 gap-1 p-2 rounded-2xl shadow-2xl border z-30 ${isDark ? 'bg-[#233138] border-white/10' : 'bg-white border-slate-200'}`}>
+                  {COMPOSER_EMOJIS.map(em => (
+                    <button key={em} type="button" className="text-xl w-8 h-8 rounded-lg hover:bg-black/5" onClick={() => { setNewMessage(m => m + em); setShowComposerEmoji(false); }}>{em}</button>
+                  ))}
+                </div>
+              )}
+            </div>
+            <button type="button" onClick={() => fileInputRef.current?.click()} title="Attach photo, video, PDF or file"
+              className={`w-10 h-10 rounded-full flex items-center justify-center ${subText} hover:bg-black/5`}><FaPaperclip size={16} /></button>
+
+            <div className="flex-1 min-w-0">
+              <ReactTransliterate
+                renderComponent={(props) => (
+                  <textarea
+                    {...props}
+                    rows={1}
+                    onKeyDown={(e) => {
+                      if (qrSuggestions.length > 0) {
+                        if (e.key === 'ArrowDown') { e.preventDefault(); setQrSuggestIndex(i => (i + 1) % qrSuggestions.length); return; }
+                        if (e.key === 'ArrowUp') { e.preventDefault(); setQrSuggestIndex(i => (i - 1 + qrSuggestions.length) % qrSuggestions.length); return; }
+                        if (e.key === 'Enter' || e.key === 'Tab') { e.preventDefault(); applyQuickReply(qrSuggestions[qrSuggestIndex]); return; }
+                        if (e.key === 'Escape') { e.preventDefault(); setNewMessage(m => m.replace(/\/[\w඀-෿-]*$/, '')); return; }
+                      }
+                      if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleSend(e); return; }
+                      props.onKeyDown?.(e);
+                    }}
+                    placeholder={selectedFile ? 'Add a caption…' : 'Type a message · type / for quick replies'}
+                    className={`w-full max-h-32 py-2.5 px-4 text-[13px] rounded-3xl outline-none resize-none ${isDark ? 'bg-[#2a3942] text-white placeholder-slate-400' : 'bg-white text-slate-900 placeholder-slate-400'}`}
+                  />
+                )}
+                value={newMessage}
+                onChangeText={setNewMessage}
+                lang="si"
+                offsetX={0}
+                offsetY={10}
+                enabled={!newMessage.startsWith('/') && slashQuery === null}
+                containerClassName="w-full"
+              />
+            </div>
+
+            {newMessage.trim() || selectedFile ? (
+              <button type="submit" disabled={isSending} className="w-11 h-11 rounded-full bg-[#00a884] hover:bg-[#02906f] disabled:opacity-50 text-white flex items-center justify-center shrink-0 active:scale-95" title="Send">
+                {isSending ? <span className="w-4 h-4 border-2 border-white/40 border-t-white rounded-full animate-spin" /> : <FaPaperPlane size={14} />}
+              </button>
+            ) : (
+              <button type="button" onClick={startRecording} className="w-11 h-11 rounded-full bg-[#00a884] hover:bg-[#02906f] text-white flex items-center justify-center shrink-0 active:scale-95" title="Record voice note">
+                <FaMicrophone size={16} />
+              </button>
+            )}
+          </form>
+        )}
       </div>
 
-      {/* DIALER MODAL */}
-      {showDialerModal && (
-        <OutboundDialerModal 
-          selectedLead={selectedLead} 
-          onClose={() => setShowDialerModal(false)}
-        />
-      )}
+      {showDialerModal && <OutboundDialerModal selectedLead={selectedLead} onClose={() => setShowDialerModal(false)} />}
 
-      {/* META TEMPLATES MODAL */}
-      {showMetaTemplates && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-xs flex items-center justify-center z-50 p-4">
-          <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-lg w-full p-6 border border-slate-200 dark:border-slate-800 shadow-2xl">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="font-bold text-sm text-slate-800 dark:text-white flex items-center gap-2">
-                <FaBolt className="text-[#00a884]" /> Approved Meta Templates
-              </h3>
-              <button onClick={() => setShowMetaTemplates(false)} className="text-slate-400 hover:text-slate-600"><FaTimes /></button>
+      {/* IMAGE LIGHTBOX */}
+      {lightbox && createPortal(
+        <div className="fixed inset-0 z-[200] bg-black/85 flex items-center justify-center p-6" onClick={() => setLightbox(null)}>
+          <img src={lightbox} alt="" className="max-h-full max-w-full rounded-xl shadow-2xl" />
+          <a href={lightbox} download target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} className="absolute top-5 right-16 text-white/80 hover:text-white"><FaDownload size={18} /></a>
+          <button type="button" className="absolute top-5 right-6 text-white/80 hover:text-white"><FaTimes size={20} /></button>
+        </div>
+      , document.body)}
+
+      {/* TEMPLATES */}
+      {showMetaTemplates && createPortal(
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-[200] p-4" onClick={() => setShowMetaTemplates(false)}>
+          <div className="bg-white dark:bg-slate-900 rounded-3xl max-w-lg w-full p-6 border border-slate-200 dark:border-slate-800 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center justify-between mb-1">
+              <h3 className="font-bold text-sm text-slate-800 dark:text-white flex items-center gap-2"><FaFileAlt className="text-[#00a884]" /> Approved WhatsApp templates</h3>
+              <button type="button" onClick={() => setShowMetaTemplates(false)} className="text-slate-400 hover:text-slate-600"><FaTimes /></button>
             </div>
+            <p className="text-xs text-slate-500 mb-4">Templates can be sent even when the 24-hour reply window is closed.</p>
             <div className="max-h-80 overflow-y-auto space-y-2 custom-scrollbar">
-              {metaTemplates.length === 0 ? (
-                <div className="text-center p-6 text-xs text-slate-400">No templates found</div>
-              ) : (
-                metaTemplates.map(tpl => (
-                  <div key={tpl.id} className="p-3 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-200 dark:border-slate-700/60 hover:border-[#00a884] transition-all flex items-center justify-between">
-                    <div>
-                      <h4 className="font-bold text-xs text-slate-800 dark:text-slate-200">{tpl.name}</h4>
-                      <p className="text-[11px] text-slate-500 mt-0.5 line-clamp-2">{tpl.text || tpl.content}</p>
+              {metaTemplates.length === 0 ? <div className="text-center p-6 text-xs text-slate-400">No approved templates for this number</div>
+                : metaTemplates.map(tpl => (
+                  <div key={`${tpl.name}-${tpl.language}`} className="p-3 bg-slate-50 dark:bg-slate-800/60 rounded-2xl border border-slate-200 dark:border-slate-700/60 flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <h4 className="font-bold text-xs text-slate-800 dark:text-slate-200">{tpl.name} <span className="text-[10px] text-slate-400 font-medium">{tpl.language}</span></h4>
+                      <p className="text-[11px] text-slate-500 mt-0.5 line-clamp-2">{tpl.text}</p>
                     </div>
-                    <button 
-                      onClick={() => {
-                        handleSend(null, tpl.text || tpl.content || `[Template] ${tpl.name}`);
-                        setShowMetaTemplates(false);
-                      }}
-                      className="px-3 py-1.5 bg-[#00a884] text-white rounded-lg text-xs font-semibold shrink-0 ml-3"
-                    >
-                      Send
-                    </button>
+                    <button type="button" onClick={() => { handleSend(null, { template: tpl, text: tpl.text || '' }); setShowMetaTemplates(false); }}
+                      className="px-3 py-1.5 bg-[#00a884] text-white rounded-xl text-xs font-semibold shrink-0">Send</button>
                   </div>
-                ))
-              )}
+                ))}
             </div>
           </div>
         </div>
-      )}
+      , document.body)}
 
-      {/* INTERNAL NOTE MODAL */}
-      {showNoteModal && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-xs flex items-center justify-center z-50 p-4">
-          <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-md w-full p-6 border border-slate-200 dark:border-slate-800 shadow-2xl">
-            <div className="flex items-center justify-between mb-3">
-              <h3 className="font-bold text-sm text-slate-800 dark:text-white flex items-center gap-2">
-                <StickyNote className="text-amber-500" size={16} /> Add Internal Note
-              </h3>
-              <button onClick={() => setShowNoteModal(false)} className="text-slate-400 hover:text-slate-600"><FaTimes /></button>
+      {/* QUICK REPLY MANAGER */}
+      {showQrManager && createPortal(
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-[200] p-4" onClick={() => setShowQrManager(false)}>
+          <div className="bg-white dark:bg-slate-900 rounded-3xl max-w-2xl w-full max-h-[85vh] flex flex-col border border-slate-200 dark:border-slate-800 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+            <div className="p-5 pb-3 flex items-center justify-between border-b border-slate-100 dark:border-white/5">
+              <div>
+                <h3 className="font-bold text-sm text-slate-800 dark:text-white flex items-center gap-2"><Zap size={16} className="text-amber-500" /> My quick replies</h3>
+                <p className="text-xs text-slate-500 mt-0.5">Type <b className="text-[#00a884]">/name</b> in the chat box to insert. Only you can see your quick replies.</p>
+              </div>
+              <button type="button" onClick={() => setShowQrManager(false)} className="text-slate-400 hover:text-slate-600"><FaTimes /></button>
             </div>
-            <p className="text-xs text-slate-500 mb-3">This note is visible only to internal staff and AI bots. The customer will NEVER see this.</p>
-            <textarea 
-              rows={4}
-              value={noteContent}
-              onChange={(e) => setNoteContent(e.target.value)}
-              placeholder="Write an internal note or summary..."
-              className="w-full p-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-800 dark:text-white outline-none focus:border-amber-500 mb-4"
-            />
-            <div className="flex justify-end gap-2">
-              <button onClick={() => setShowNoteModal(false)} className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100">Cancel</button>
-              <button onClick={handleAddInternalNote} className="px-4 py-2 bg-amber-500 hover:bg-amber-600 text-white rounded-xl text-xs font-semibold">Save Note</button>
+
+            <div className="grid md:grid-cols-2 gap-0 flex-1 min-h-0">
+              <form onSubmit={saveQuickReply} className="p-5 space-y-3 border-b md:border-b-0 md:border-r border-slate-100 dark:border-white/5">
+                <div className="text-xs font-bold text-slate-700 dark:text-slate-200">{qrForm.id ? 'Edit quick reply' : 'New quick reply'}</div>
+                <div className="flex items-center rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 overflow-hidden focus-within:border-[#00a884]">
+                  <span className="pl-3 text-sm font-black text-[#00a884]">/</span>
+                  <input value={qrForm.name} onChange={(e) => setQrForm(f => ({ ...f, name: e.target.value.replace(/\s+/g, '_') }))} placeholder="seminar_link"
+                    className="flex-1 bg-transparent px-1.5 py-2.5 text-xs outline-none text-slate-800 dark:text-white" maxLength={40} />
+                </div>
+                <textarea rows={6} value={qrForm.message} onChange={(e) => setQrForm(f => ({ ...f, message: e.target.value }))} placeholder="Message text…"
+                  className="w-full p-3 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 text-xs text-slate-800 dark:text-white outline-none focus:border-[#00a884] resize-none" />
+                <div className="flex items-center gap-2">
+                  <label className="px-3 py-2 rounded-xl border border-dashed border-slate-300 dark:border-white/15 text-xs font-semibold text-slate-600 dark:text-slate-300 cursor-pointer hover:border-[#00a884] flex items-center gap-1.5">
+                    <FaPaperclip size={11} /> {qrForm.attachment ? 'Change file' : 'Attach file'}
+                    <input type="file" className="hidden" accept="image/*,audio/*,video/*,application/pdf"
+                      onChange={async (e) => {
+                        const f = e.target.files?.[0];
+                        e.target.value = '';
+                        if (!f) return;
+                        if (f.size > 5 * 1024 * 1024) return toast.error('Quick reply files must be under 5 MB');
+                        setQrForm(prev => ({ ...prev, attachmentName: f.name }));
+                        const dataUrl = await readFileAsDataUrl(f);
+                        setQrForm(prev => ({ ...prev, attachment: dataUrl }));
+                      }} />
+                  </label>
+                  {qrForm.attachment && (
+                    <span className="text-[11px] text-slate-500 truncate flex-1 flex items-center gap-1">
+                      {qrForm.attachmentName || 'attachment'}
+                      <button type="button" onClick={() => setQrForm(f => ({ ...f, attachment: null, attachmentName: '' }))} className="text-rose-500"><FaTimes size={10} /></button>
+                    </span>
+                  )}
+                </div>
+                <div className="flex gap-2 pt-1">
+                  {qrForm.id && (
+                    <button type="button" onClick={() => setQrForm({ id: null, name: '', message: '', attachment: null, attachmentName: '' })}
+                      className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/5">Cancel</button>
+                  )}
+                  <button type="submit" disabled={qrSaving} className="flex-1 py-2 bg-[#00a884] hover:bg-[#02906f] disabled:opacity-60 text-white rounded-xl text-xs font-bold">
+                    {qrSaving ? 'Saving…' : qrForm.id ? 'Save changes' : 'Add quick reply'}
+                  </button>
+                </div>
+              </form>
+
+              <div className="p-3 overflow-y-auto custom-scrollbar min-h-[200px] max-h-[55vh]">
+                {quickReplies.length === 0 ? (
+                  <div className="text-center text-xs text-slate-400 py-10">No quick replies yet</div>
+                ) : quickReplies.map(qr => (
+                  <div key={qr.id} className={`p-3 rounded-2xl mb-2 border ${qrForm.id === qr.id ? 'border-[#00a884] bg-emerald-50/60 dark:bg-emerald-500/5' : 'border-slate-100 dark:border-white/5 bg-slate-50 dark:bg-slate-800/50'}`}>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-black text-[#00a884]">/{qr.name} {qr.attachment && <FaPaperclip className="inline ml-1 text-slate-400" size={10} />}</span>
+                      <span className="flex items-center gap-1">
+                        <button type="button" title="Edit" onClick={() => setQrForm({ id: qr.id, name: qr.name, message: qr.message || '', attachment: qr.attachment || null, attachmentName: qr.attachment ? 'current file' : '' })}
+                          className="p-1.5 rounded-lg text-slate-500 hover:text-sky-600 hover:bg-sky-50 dark:hover:bg-white/5"><FaPen size={10} /></button>
+                        <button type="button" title="Delete" onClick={() => deleteQuickReply(qr)} className="p-1.5 rounded-lg text-slate-500 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-white/5"><FaTrash size={10} /></button>
+                      </span>
+                    </div>
+                    {qr.message && <p className="text-[11.5px] text-slate-600 dark:text-slate-300 mt-1 line-clamp-3 whitespace-pre-wrap">{qr.message}</p>}
+                  </div>
+                ))}
+                <button type="button" onClick={() => setQrForm({ id: null, name: '', message: '', attachment: null, attachmentName: '' })}
+                  className="w-full py-2 rounded-xl border border-dashed border-slate-300 dark:border-white/10 text-xs font-semibold text-slate-500 flex items-center justify-center gap-1.5 hover:border-[#00a884]">
+                  <FaPlus size={10} /> New
+                </button>
+              </div>
             </div>
           </div>
         </div>
-      )}
+      , document.body)}
+
+      {/* INTERNAL NOTE */}
+      {showNoteModal && createPortal(
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-[200] p-4" onClick={() => setShowNoteModal(false)}>
+          <div className="bg-white dark:bg-slate-900 rounded-3xl max-w-md w-full p-6 border border-slate-200 dark:border-slate-800 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center justify-between mb-2">
+              <h3 className="font-bold text-sm text-slate-800 dark:text-white flex items-center gap-2"><StickyNote className="text-amber-500" size={16} /> Internal note</h3>
+              <button type="button" onClick={() => setShowNoteModal(false)} className="text-slate-400 hover:text-slate-600"><FaTimes /></button>
+            </div>
+            <p className="text-xs text-slate-500 mb-3">Saved in this chat for staff only. It is <b>never</b> sent to the student on WhatsApp.</p>
+            <textarea rows={4} value={noteContent} onChange={(e) => setNoteContent(e.target.value)} placeholder="e.g. Called at 5pm, asked to call back tomorrow…" autoFocus
+              className="w-full p-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-800 dark:text-white outline-none focus:border-amber-500 mb-4" />
+            <div className="flex justify-end gap-2">
+              <button type="button" onClick={() => setShowNoteModal(false)} className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100 dark:hover:bg-white/5">Cancel</button>
+              <button type="button" onClick={handleAddInternalNote} className="px-4 py-2 bg-amber-500 hover:bg-amber-600 text-white rounded-xl text-xs font-semibold">Save note</button>
+            </div>
+          </div>
+        </div>
+      , document.body)}
     </div>
   );
 }

@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import LmsPageHeader from './LmsPageHeader';
 import { useNavigate } from 'react-router-dom';
 import axios from '../../../api/axios';
 import { Loader2, BookOpen, Layers, ArrowLeft, ChevronRight, GraduationCap, Component, PlayCircle } from 'lucide-react';
@@ -369,15 +370,7 @@ export default function MyClassroom() {
 
     return (
         <div className="w-full max-w-6xl mx-auto animate-fade-in pb-20">
-            <div className="flex items-center gap-4 mb-8 pb-6 border-b border-white/20">
-                <div className="w-14 h-14 md:w-16 md:h-16 rounded-2xl bg-black/20 backdrop-blur-xl border border-white/20 flex items-center justify-center shrink-0">
-                    <GraduationCap size={30} className="text-red-500" />
-                </div>
-                <div>
-                    <h2 className="text-2xl md:text-4xl font-extrabold text-white tracking-wider uppercase">My Classroom</h2>
-                    <p className="text-white/90 font-bold mt-1 text-xs md:text-sm font-medium">Access your enrolled subjects and materials.</p>
-                </div>
-            </div>
+            <LmsPageHeader icon={GraduationCap} eyebrow="Learning" title="My Classroom" subtitle="Access your enrolled subjects, live classes and materials." tone="teal" />
 
             {selectionLevel > 0 && (
                 <div className="mb-8 flex flex-col md:flex-row md:items-center gap-4">
@@ -398,7 +391,9 @@ export default function MyClassroom() {
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 md:gap-8">
                         {businesses.map(biz => (
                             <div key={biz.id} onClick={() => handleBusinessSelect(biz)} className="bg-gradient-to-b from-white/10 to-white/5 backdrop-blur-xl border border-white/10 hover:border-red-400 p-8 rounded-[2.5rem] flex flex-col items-center cursor-pointer transition-all duration-500 group shadow-lg hover:shadow-2xl hover:-translate-y-2">
-                                <img src={getImageUrl(biz.logo)} onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = '/logo.png'; }} className="w-24 h-24 object-contain mb-6 drop-shadow-xl group-hover:scale-110 transition-transform duration-500" alt="" />
+                                <div className="lms-logo-tile dark-preserve w-28 h-28 mb-6 rounded-[1.75rem] bg-[#0b1226] flex items-center justify-center shadow-lg group-hover:scale-105 transition-transform duration-500">
+                                    <img src={getImageUrl(biz.logo)} onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = '/logo.png'; }} className="w-20 h-20 object-contain" alt="" />
+                                </div>
                                 <h4 className="text-xl font-extrabold text-white text-center group-hover:text-red-500 transition-colors">{biz.name}</h4>
                             </div>
                         ))}

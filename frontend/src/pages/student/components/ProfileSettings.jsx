@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import LmsPageHeader from './LmsPageHeader';
 import axios from '../../../api/axios';
 import { User, Lock, Save, Loader2, Camera, Settings, MapPin } from 'lucide-react';
 import toast from 'react-hot-toast';
@@ -120,15 +121,7 @@ export default function ProfileSettings() {
 
     return (
         <div className="w-full max-w-5xl mx-auto animate-fade-in pb-20">
-            <div className="flex items-center gap-4 mb-8 pb-6 border-b border-white/20">
-                <div className="w-14 h-14 md:w-16 md:h-16 rounded-2xl bg-black/20 backdrop-blur-xl flex items-center justify-center shrink-0 border border-white/20">
-                    <Settings size={30} className="text-red-500"/>
-                </div>
-                <div>
-                    <h2 className="text-2xl md:text-4xl font-extrabold text-white tracking-wider uppercase">Profile Settings</h2>
-                    <p className="text-white/90 font-bold mt-1 text-xs md:text-sm font-medium">Manage your account details and security.</p>
-                </div>
-            </div>
+            <LmsPageHeader icon={Settings} eyebrow="Account" title="Profile Settings" subtitle="Manage your account details and security." tone="rose" />
 
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
                 {/* 1. Profile Details Form */}

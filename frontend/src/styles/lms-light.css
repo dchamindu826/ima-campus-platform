@@ -1,0 +1,192 @@
+/* ==========================================================================
+   STUDENT LMS — LIGHT THEME (bento)
+   Scope: .lms-shell (StudentDashboardV2) in light mode only.
+   The student pages were drawn as dark glass (white/10, white text). The global
+   light remap in bento.css turns those into flat grey boxes. This layer gives
+   them a warm, bright bento look instead: white tiles with soft warm shadows,
+   coloured icon chips and readable text. Dark mode is untouched.
+   ========================================================================== */
+
+html[data-theme="light"] #lms-root {
+  --lms-tile: #ffffff;
+  --lms-tile-2: #fff8f3;
+  --lms-inset: #f6f4f1;
+  --lms-line: rgba(124, 74, 38, 0.09);
+  --lms-line-strong: rgba(124, 74, 38, 0.16);
+  --lms-text: #1c1917;
+  --lms-text-2: #44403c;
+  --lms-muted: #78716c;
+  --lms-accent: #f26b25;
+  --lms-accent-soft: #fff1e8;
+  --lms-teal: #0f9f95;
+  --lms-shadow: 0 1px 2px rgba(28, 25, 23, 0.04), 0 14px 34px -18px rgba(194, 94, 34, 0.28);
+  --lms-shadow-hover: 0 2px 4px rgba(28, 25, 23, 0.05), 0 22px 44px -18px rgba(194, 94, 34, 0.38);
+  --line: var(--lms-line);
+  --text: var(--lms-text);
+  --text2: var(--lms-text-2);
+  --muted: var(--lms-muted);
+}
+
+/* ---------- Page header tile ---------- */
+.lms-page-header {
+  background: linear-gradient(135deg, #0b1226 0%, #14203d 100%);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  color: #fff;
+}
+.lms-page-header__glow {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(420px 220px at 100% 0%, rgba(242, 107, 37, 0.35), transparent 70%),
+    radial-gradient(380px 200px at 70% 120%, rgba(29, 189, 179, 0.25), transparent 70%);
+  pointer-events: none;
+}
+.lms-page-header__eyebrow {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #ff9259;
+}
+.lms-page-header__title {
+  margin: 4px 0 2px;
+  font-size: clamp(22px, 2.6vw, 32px);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+  color: #ffffff;
+}
+.lms-page-header__sub {
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: #aab4c5;
+}
+
+html[data-theme="light"] #lms-root .lms-page-header {
+  background:
+    linear-gradient(120deg, #fff1e6 0%, #ffffff 55%, #ecfbf8 100%) !important;
+  border: 1px solid rgba(242, 107, 37, 0.16) !important;
+  box-shadow: var(--lms-shadow) !important;
+}
+html[data-theme="light"] #lms-root .lms-page-header__glow {
+  background:
+    radial-gradient(380px 200px at 100% 0%, rgba(255, 166, 102, 0.28), transparent 70%),
+    radial-gradient(320px 180px at 70% 130%, rgba(45, 212, 191, 0.20), transparent 70%);
+}
+html[data-theme="light"] #lms-root .lms-page-header__eyebrow { color: #c2410c !important; }
+html[data-theme="light"] #lms-root .lms-page-header__title { color: #1c1917 !important; }
+html[data-theme="light"] #lms-root .lms-page-header__sub { color: #78716c !important; }
+
+/* ---------- Main panel ---------- */
+html[data-theme="light"] #lms-root .lms-main-panel {
+  background: rgba(255, 255, 255, 0.42) !important;
+  border-color: rgba(255, 255, 255, 0.85) !important;
+}
+
+/* ---------- Glass cards → warm white bento tiles ---------- */
+html[data-theme="light"] #lms-root .lms-main-panel :is(
+  [class*="from-white/10"], [class*="from-white/5"], [class*="bg-white/10"], [class*="bg-white/5"],
+  [class*="bg-white/\[0.0"], [class*="bg-slate-900/"], [class*="bg-slate-800/"], [class*="bg-[#0c121e]"], [class*="bg-[#111"]
+):not(button):not(.dark-preserve):not(.dark-preserve *):not(.bento-hero-tile):not(.bento-hero-tile *):not(.bento-programme-banner):not(.bento-programme-banner *) {
+  background: var(--lms-tile) !important;
+  border-color: var(--lms-line) !important;
+  box-shadow: var(--lms-shadow) !important;
+  backdrop-filter: none !important;
+}
+
+html[data-theme="light"] #lms-root .lms-main-panel :is(
+  [class*="from-white/10"], [class*="from-white/5"], [class*="bg-white/10"], [class*="bg-white/5"]
+)[class*="cursor-pointer"]:not(.dark-preserve):hover {
+  box-shadow: var(--lms-shadow-hover) !important;
+  border-color: rgba(242, 107, 37, 0.35) !important;
+}
+
+/* Tiles nested inside tiles: soft cream inset instead of white-on-white */
+html[data-theme="light"] #lms-root .lms-main-panel :is([class*="from-white/10"], [class*="bg-white/10"], [class*="bg-white/5"]) :is([class*="from-white/10"], [class*="bg-white/10"], [class*="bg-white/5"], [class*="bg-black/20"], [class*="bg-black/10"], [class*="bg-black/30"]):not(button):not(input):not(select):not(textarea):not(.dark-preserve):not(.dark-preserve *) {
+  background: var(--lms-tile-2) !important;
+  box-shadow: none !important;
+}
+
+/* Dark smoked chips / empty-state circles → warm tint */
+html[data-theme="light"] #lms-root .lms-main-panel :is([class*="bg-black/20"], [class*="bg-black/10"], [class*="bg-black/30"], [class*="bg-black/40"]):not(button):not(input):not(select):not(textarea):not(.dark-preserve):not(.dark-preserve *) {
+  background: var(--lms-accent-soft) !important;
+  border-color: rgba(242, 107, 37, 0.18) !important;
+  backdrop-filter: none !important;
+}
+
+/* ---------- Text: white/x on light is invisible → real ink ---------- */
+html[data-theme="light"] #lms-root .lms-main-panel :is([class*="text-white/"]):not(button):not(button *):not(.dark-preserve):not(.dark-preserve *):not(.bento-hero-tile *):not(.bento-programme-banner *) {
+  color: var(--lms-muted) !important;
+}
+html[data-theme="light"] #lms-root .lms-main-panel :is(h1, h2, h3, h4).text-white:not(.dark-preserve *):not(.bento-hero-tile *):not(.bento-programme-banner *) {
+  color: var(--lms-text) !important;
+}
+/* Shouty all-caps section titles → calm sentence case */
+html[data-theme="light"] #lms-root .lms-main-panel :is(h2, h3).uppercase:not(.dark-preserve *):not(.bento-hero-tile *):not(.bento-programme-banner *) {
+  text-transform: none !important;
+  letter-spacing: -0.01em !important;
+}
+
+/* ---------- Forms ---------- */
+html[data-theme="light"] #lms-root .lms-main-panel :is(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), select, textarea) {
+  background: #ffffff !important;
+  border: 1.5px solid var(--lms-line-strong) !important;
+  color: var(--lms-text) !important;
+  border-radius: 14px !important;
+  box-shadow: 0 1px 2px rgba(28, 25, 23, 0.04) !important;
+}
+html[data-theme="light"] #lms-root .lms-main-panel :is(input, select, textarea):focus {
+  border-color: var(--lms-accent) !important;
+  box-shadow: 0 0 0 4px rgba(242, 107, 37, 0.14) !important;
+  outline: none !important;
+}
+html[data-theme="light"] #lms-root .lms-main-panel label {
+  color: var(--lms-text-2);
+}
+
+/* ---------- Divider lines ---------- */
+html[data-theme="light"] #lms-root .lms-main-panel [class*="border-white/"]:not(.dark-preserve):not(.dark-preserve *) {
+  border-color: var(--lms-line) !important;
+}
+
+/* Logo tiles keep their dark plate so white logos stay visible */
+html[data-theme="light"] #lms-root .lms-logo-tile {
+  background: #0b1226 !important;
+  box-shadow: 0 12px 28px -12px rgba(11, 18, 38, 0.55) !important;
+}
+
+/* Icon chips (plain classes: the global light remap strips any bg-gradient-to-* utility) */
+.lms-chip { background-image: linear-gradient(135deg, #f97316, #fbbf24); box-shadow: 0 10px 24px -10px rgba(249, 115, 22, 0.7); }
+.lms-chip--teal { background-image: linear-gradient(135deg, #14b8a6, #34d399); box-shadow: 0 10px 24px -10px rgba(20, 184, 166, 0.7); }
+.lms-chip--blue { background-image: linear-gradient(135deg, #0ea5e9, #6366f1); box-shadow: 0 10px 24px -10px rgba(14, 165, 233, 0.7); }
+.lms-chip--rose { background-image: linear-gradient(135deg, #f43f5e, #fb923c); box-shadow: 0 10px 24px -10px rgba(244, 63, 94, 0.7); }
+
+/* ---------- Buttons ---------- */
+/* Primary red/orange gradient buttons → brand orange, always white text */
+html[data-theme="light"] #lms-root .lms-main-panel button:is([class*="from-red-"], [class*="from-rose-"], [class*="from-orange-"], [class*="bg-red-6"], [class*="bg-red-5"]):not(.dark-preserve *) {
+  background-image: linear-gradient(135deg, #f26b25 0%, #ff8a3d 100%) !important;
+  background-color: #f26b25 !important;
+  color: #ffffff !important;
+  border: 0 !important;
+  box-shadow: 0 12px 26px -12px rgba(242, 107, 37, 0.75) !important;
+  letter-spacing: 0.02em !important;
+}
+html[data-theme="light"] #lms-root .lms-main-panel button:is([class*="from-red-"], [class*="from-rose-"], [class*="from-orange-"], [class*="bg-red-6"], [class*="bg-red-5"]) * {
+  color: #ffffff !important;
+}
+/* Smoked outline buttons (bg-black/20 + red text) → clean outline */
+html[data-theme="light"] #lms-root .lms-main-panel button:is([class*="bg-black/"], [class*="bg-white/1"], [class*="bg-white/5"]):not(.dark-preserve *) {
+  background: #ffffff !important;
+  border: 1.5px solid rgba(242, 107, 37, 0.35) !important;
+  color: #c2410c !important;
+  box-shadow: 0 1px 2px rgba(28, 25, 23, 0.05) !important;
+  backdrop-filter: none !important;
+}
+html[data-theme="light"] #lms-root .lms-main-panel button:is([class*="bg-black/"], [class*="bg-white/1"], [class*="bg-white/5"]):not(.dark-preserve *):hover {
+  background: #fff1e8 !important;
+  border-color: #f26b25 !important;
+}
+html[data-theme="light"] #lms-root .lms-main-panel button:is([class*="bg-black/"], [class*="bg-white/1"], [class*="bg-white/5"]) * {
+  color: inherit !important;
+}

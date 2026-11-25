@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import LmsPageHeader from './LmsPageHeader';
 import { createPortal } from 'react-dom';
 import axios from '../../../api/axios';
 import { Loader2, CheckCircle, Clock, Wallet, CalendarDays, AlertTriangle, UploadCloud, X, Camera, MonitorPlay, Paperclip, Info } from 'lucide-react';
@@ -303,15 +304,7 @@ export default function PaymentHistory({ isActive = true }) {
 
     return (
         <div className="w-full max-w-6xl mx-auto animate-fade-in pb-20">
-            <div className="flex items-center gap-4 mb-8 pb-6 border-b border-white/20">
-                <div className="w-14 h-14 md:w-16 md:h-16 rounded-2xl bg-black/20 backdrop-blur-xl flex items-center justify-center shrink-0 border border-white/20">
-                    <Wallet size={30} className="text-red-500"/>
-                </div>
-                <div>
-                    <h2 className="text-2xl md:text-4xl font-extrabold text-white tracking-wider uppercase">My Payments</h2>
-                    <p className="text-white/90 font-bold mt-1 text-xs md:text-sm font-medium">Track your upcoming dues and payment history.</p>
-                </div>
-            </div>
+            <LmsPageHeader icon={Wallet} eyebrow="Billing" title="My Payments" subtitle="Track your upcoming dues and payment history." tone="orange" />
 
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
                 

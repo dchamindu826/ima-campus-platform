@@ -5,8 +5,10 @@ import { resolveAvatarUrl } from '../../utils/avatarUtils';
 import { 
   FaSearch, FaUserPlus, FaFileImport, FaTimes, FaCheckSquare, 
   FaClock, FaUserCheck, FaHeadset, FaHistory, FaFilter, 
-  FaWhatsapp, FaBan, FaCheck, FaPhoneAlt, FaLayerGroup, FaUsers
+  FaWhatsapp, FaBan, FaCheck, FaPhoneAlt, FaLayerGroup, FaUsers, FaRandom, FaGlobe
 } from 'react-icons/fa';
+import AutoAssignRulesModal from './AutoAssignRulesModal';
+import { canAssignLeadsClient, isCoordinationStaff } from '../../utils/crmPermissions';
 import { FiPhoneIncoming, FiPhoneOutgoing, FiPhoneMissed, FiCheck } from 'react-icons/fi';
 import toast from 'react-hot-toast';
 import CustomSelect from '../common/CustomSelect';
@@ -23,6 +25,11 @@ export default function ContactSidebar({ activeMode, selectedLead, setSelectedLe
   const rawRole = rawUser?.role || '';
   const userRole = rawRole.toUpperCase().replace(/[\s_-]+/g, '_');
   const isManager = ['SYSTEM_ADMIN', 'DIRECTOR', 'MANAGER', 'SUPER', 'SUPER_ADMIN', 'ASS_MANAGER'].includes(userRole);
+  // Assign / re-assign / bulk / auto-assign: Class Coordination managers + asst managers + system admins only
+  const [canAssign, setCanAssign] = useState(() => canAssignLeadsClient(rawUser));
+  const [selectMode, setSelectMode] = useState(false);
+  const [showRulesModal, setShowRulesModal] = useState(false);
+  const [bulkBusy, setBulkBusy] = useState(false);
   const location = useLocation();
   const initialUrlParams = useMemo(() => new URLSearchParams(location.search), [location.search]);
   const initialSearch = initialUrlParams.get('search') || initialUrlParams.get('searchQuery') || '';
@@ -275,6 +282,7 @@ export default function ContactSidebar({ activeMode, selectedLead, setSelectedLe
       setTabCounts(response.data.counts || {});
       setUnreadCounts(response.data.unreadCounts || { NEW: 0, IMPORTED: 0, ASSIGNED: 0, ALL: 0 });
       setTotalUnread(response.data.totalUnread || 0);
+      if (typeof response.data.permissions?.canAssign === 'boolean') setCanAssign(response.data.permissions.canAssign);
       setCcCounts({
         PENDING: response.data.ccPendingCount || 0,
         APPROVED: response.data.ccApprovedCount || 0
@@ -305,9 +313,7 @@ export default function ContactSidebar({ activeMode, selectedLead, setSelectedLe
       
       setCcStaff(ccStaffRes.data || []);
       
-      let coords = (staffRes.data || []).filter(s => 
-        s?.role && ['COORDINATOR', 'CALLER', 'STAFF', 'MANAGER', 'SYSTEM_ADMIN'].includes(s?.role.toUpperCase())
-      );
+      let coords = (staffRes.data || []).filter(isCoordinationStaff);
           
       if (filters?.selectedBusiness) {
         const selectedBizObj = (bizRes.data || []).find(b => String(b.id) === String(filters.selectedBusiness));
@@ -404,22 +410,30 @@ export default function ContactSidebar({ activeMode, selectedLead, setSelectedLe
   const handleBulkAction = async (action, assignStaffId = null, specificLeads = null, targetBatchId = null) => {
     const leadsToProcess = specificLeads || checkedLeads;
     if (leadsToProcess.length === 0) return;
+    if (['ASSIGN', 'UNASSIGN', 'AUTO_ASSIGN'].includes(action) && !canAssign) {
+      toast.error('Only Class Coordination managers can assign leads');
+      return;
+    }
+    setBulkBusy(true);
     try {
       const token = localStorage.getItem('token');
-      await axios.post('/coordinator-crm/leads/bulk-action', { 
+      const res = await axios.post('/coordinator-crm/leads/bulk-action', { 
         action, 
         leadIds: leadsToProcess, 
         staffId: assignStaffId,
         batchId: targetBatchId 
       }, { headers: { Authorization: `Bearer ${token}` } });
-      toast.success("Action applied successfully!");
+      toast.success(res?.data?.message && action === 'AUTO_ASSIGN' ? res.data.message : `Done — ${leadsToProcess.length} chat${leadsToProcess.length === 1 ? '' : 's'} updated`);
       if (!specificLeads) {
         setCheckedLeads([]);
         setQuickAssignStaffId('');
+        setSelectMode(false);
       }
       fetchLeads(false);
     } catch (e) { 
       toast.error(e.response?.data?.error || "Action failed"); 
+    } finally {
+      setBulkBusy(false);
     }
   };
 
@@ -457,6 +471,12 @@ export default function ContactSidebar({ activeMode, selectedLead, setSelectedLe
       if (filterChip === 'NO_OWNER') {
         return !lead.assignedTo && !lead.assignedUser;
       }
+      if (filterChip === 'MINE') {
+        return String(lead.assignedTo) === String(currentUserId);
+      }
+      if (filterChip === 'WEB') {
+        return Boolean(lead.webUser);
+      }
       return true; // ALL
     });
   }, [leads, filterChip, staffFilter, currentTime]);
@@ -475,6 +495,9 @@ export default function ContactSidebar({ activeMode, selectedLead, setSelectedLe
     }).length;
   }, [leads, currentTime]);
   const noOwnerTotal = useMemo(() => leads.filter(l => !l.assignedTo && !l.assignedUser).length, [leads]);
+  const mineTotal = useMemo(() => leads.filter(l => String(l.assignedTo) === String(currentUserId)).length, [leads, currentUserId]);
+  const webTotal = useMemo(() => leads.filter(l => l.webUser).length, [leads]);
+  const unreadMessagesTotal = useMemo(() => leads.reduce((sum, l) => sum + (l.unreadCount || 0), 0), [leads]);
 
   // Helper for 24h countdown badge
   const renderCountdownBadge = (lead) => {
@@ -518,7 +541,7 @@ export default function ContactSidebar({ activeMode, selectedLead, setSelectedLe
 
   const userDisplayName = rawUser?.firstName 
     ? `${rawUser.firstName} ${rawUser.lastName || ''}`.trim()
-    : 'Janith Karunarathne';
+    : 'Staff';
   const userInitials = getInitials(userDisplayName, rawUser?.phone || '0700000000');
   const userAvatarColor = getAvatarColor(userDisplayName);
 
@@ -532,13 +555,18 @@ export default function ContactSidebar({ activeMode, selectedLead, setSelectedLe
             {userInitials}
           </div>
           <div className="min-w-0">
-            <h3 className="text-xs font-bold text-slate-900 dark:text-white truncate leading-tight">
-              {userDisplayName}
+            <h3 className="text-xs font-bold text-slate-900 dark:text-white truncate leading-tight flex items-center gap-1.5">
+              <span className="truncate">{userDisplayName}</span>
+              {unreadMessagesTotal > 0 && (
+                <span title={`${unreadMessagesTotal} unread messages in ${unreadTotal} chats`} className="shrink-0 text-[10px] font-black bg-red-500 text-white rounded-full px-1.5">
+                  {unreadMessagesTotal > 999 ? '999+' : unreadMessagesTotal}
+                </span>
+              )}
             </h3>
             <div className="flex items-center gap-1.5 mt-0.5">
               <span className="w-2 h-2 rounded-full bg-emerald-400 shrink-0 animate-pulse"></span>
               <span className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
-                Online • {rawRole === 'SYSTEM_ADMIN' ? 'Manager (All Chats)' : rawRole || 'Staff'}
+                Online • {canAssign ? `${rawRole || 'Manager'} · can assign` : rawRole || 'Staff'}
               </span>
             </div>
           </div>
@@ -629,126 +657,114 @@ export default function ContactSidebar({ activeMode, selectedLead, setSelectedLe
         </div>
       </div>
 
-      {/* 4. FILTER PILLS (All, Unread, Expiring (24h), Labeled, No owner) */}
-      <div className="px-2.5 pb-2 pt-0.5 flex items-center gap-1 overflow-x-auto [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none] shrink-0">
-        <button 
-          onClick={() => setFilterChip('ALL')}
-          className={`px-2.5 py-1 rounded-lg text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
-            filterChip === 'ALL'
-              ? 'bg-emerald-500 text-slate-950 shadow-md shadow-emerald-500/20'
-              : 'bg-slate-100 hover:bg-slate-200/80 text-slate-600 border border-slate-200 dark:bg-slate-800/60 dark:text-slate-400 dark:hover:text-white dark:hover:bg-white/5 dark:border-white/5'
-          }`}
-        >
-          All
-        </button>
-
-        <button 
-          onClick={() => setFilterChip('UNREAD')}
-          className={`px-2.5 py-1 rounded-lg text-xs font-bold whitespace-nowrap transition-all flex items-center gap-1 cursor-pointer ${
-            filterChip === 'UNREAD'
-              ? 'bg-emerald-500 text-slate-950 shadow-md shadow-emerald-500/20'
-              : 'bg-slate-100 hover:bg-slate-200/80 text-slate-600 border border-slate-200 dark:bg-slate-800/60 dark:text-slate-400 dark:hover:text-white dark:hover:bg-white/5 dark:border-white/5'
-          }`}
-        >
-          Unread {unreadTotal > 0 && <span className="text-[10px] bg-red-500 text-white rounded-full px-1.5 py-0.2">{unreadTotal}</span>}
-        </button>
-
-        <button 
-          onClick={() => setFilterChip('EXPIRING')}
-          className={`px-2.5 py-1 rounded-lg text-xs font-bold whitespace-nowrap transition-all flex items-center gap-1 cursor-pointer ${
-            filterChip === 'EXPIRING'
-              ? 'bg-emerald-500 text-slate-950 shadow-md shadow-emerald-500/20'
-              : 'bg-slate-100 hover:bg-slate-200/80 text-slate-600 border border-slate-200 dark:bg-slate-800/60 dark:text-slate-400 dark:hover:text-white dark:hover:bg-white/5 dark:border-white/5'
-          }`}
-        >
-          Expiring {expiringTotal > 0 && <span className="text-[10px] bg-amber-500 text-slate-950 rounded-full px-1.5 py-0.2 font-black">{expiringTotal}</span>}
-        </button>
-
-        <button 
-          onClick={() => setFilterChip('LABELED')}
-          className={`px-2.5 py-1 rounded-lg text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
-            filterChip === 'LABELED'
-              ? 'bg-emerald-500 text-slate-950 shadow-md shadow-emerald-500/20'
-              : 'bg-slate-100 hover:bg-slate-200/80 text-slate-600 border border-slate-200 dark:bg-slate-800/60 dark:text-slate-400 dark:hover:text-white dark:hover:bg-white/5 dark:border-white/5'
-          }`}
-        >
-          Labeled
-        </button>
-
-        <button 
-          onClick={() => setFilterChip('NO_OWNER')}
-          className={`px-2.5 py-1 rounded-lg text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
-            filterChip === 'NO_OWNER'
-              ? 'bg-emerald-500 text-slate-950 shadow-md shadow-emerald-500/20'
-              : 'bg-slate-100 hover:bg-slate-200/80 text-slate-600 border border-slate-200 dark:bg-slate-800/60 dark:text-slate-400 dark:hover:text-white dark:hover:bg-white/5 dark:border-white/5'
-          }`}
-        >
-          No owner {noOwnerTotal > 0 && <span className="text-[10px] opacity-75">({noOwnerTotal})</span>}
-        </button>
+      {/* 4. FILTER PILLS */}
+      <div className="px-2.5 pb-2 pt-0.5 flex items-center gap-1 overflow-x-auto [&::-webkit-scrollbar]:hidden [scrollbar-width:none] shrink-0">
+        {[
+          { key: 'ALL', label: 'All', count: leads.length },
+          { key: 'UNREAD', label: 'Unread', count: unreadTotal, tone: 'bg-red-500 text-white' },
+          { key: 'NO_OWNER', label: 'Unassigned', count: noOwnerTotal, tone: 'bg-amber-500 text-slate-950' },
+          ...(!canAssign ? [{ key: 'MINE', label: 'Mine', count: mineTotal }] : []),
+          { key: 'EXPIRING', label: 'Expiring', count: expiringTotal, tone: 'bg-amber-500 text-slate-950' },
+          { key: 'WEB', label: 'Web users', count: webTotal },
+          { key: 'LABELED', label: 'Labeled' },
+        ].map(chip => (
+          <button
+            key={chip.key}
+            type="button"
+            onClick={() => setFilterChip(chip.key)}
+            className={`px-2.5 py-1 rounded-lg text-xs font-bold whitespace-nowrap transition-all flex items-center gap-1 cursor-pointer ${
+              filterChip === chip.key
+                ? 'bg-emerald-500 text-slate-950 shadow-md shadow-emerald-500/20'
+                : 'bg-slate-100 hover:bg-slate-200/80 text-slate-600 border border-slate-200 dark:bg-slate-800/60 dark:text-slate-400 dark:hover:text-white dark:hover:bg-white/5 dark:border-white/5'
+            }`}
+          >
+            {chip.label}
+            {chip.count > 0 && (
+              <span className={`text-[10px] rounded-full px-1.5 font-black ${filterChip === chip.key ? 'bg-slate-950/15' : (chip.tone || 'bg-slate-200 dark:bg-white/10')}`}>{chip.count}</span>
+            )}
+          </button>
+        ))}
       </div>
 
-      {/* 5. STAFF FILTER DROPDOWN ROW */}
-      <div className="px-3 py-1.5 flex items-center justify-between border-t border-b border-slate-200 dark:border-white/5 bg-slate-50 dark:bg-slate-950/40 shrink-0">
-        <div className="flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-400 font-medium">
-          <FaUsers size={12} className="text-slate-400" />
-          <span>Staff:</span>
-          <select 
-            value={staffFilter} 
+      {/* 5. COORDINATOR FILTER + ASSIGN TOOLS (assign tools: managers only) */}
+      <div className="px-3 py-1.5 flex items-center justify-between gap-2 border-t border-b border-slate-200 dark:border-white/5 bg-slate-50 dark:bg-slate-950/40 shrink-0">
+        <div className="flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-400 font-medium min-w-0">
+          <FaUsers size={12} className="text-slate-400 shrink-0" />
+          <select
+            value={staffFilter}
             onChange={(e) => setStaffFilter(e.target.value)}
-            className="bg-transparent text-xs font-semibold text-slate-800 dark:text-slate-200 outline-none cursor-pointer hover:text-emerald-500 dark:hover:text-emerald-400"
+            className="bg-transparent text-xs font-semibold text-slate-800 dark:text-slate-200 outline-none cursor-pointer hover:text-emerald-500 min-w-0 max-w-[170px] truncate"
+            title="Filter by coordinator"
           >
-            <option value="" className="bg-white text-slate-900 dark:bg-slate-900 dark:text-slate-200">
-              All Staff ({leads.length} chats)
-            </option>
+            <option value="" className="bg-white text-slate-900 dark:bg-slate-900 dark:text-slate-200">All coordinators ({leads.length})</option>
             {coordinators.map(c => (
               <option key={c.id} value={c.id} className="bg-white text-slate-900 dark:bg-slate-900 dark:text-slate-200">
-                {c.firstName} ({leads.filter(l => String(l.assignedTo) === String(c.id)).length} chats)
+                {c.firstName} {c.lastName || ''} ({leads.filter(l => String(l.assignedTo) === String(c.id)).length})
               </option>
             ))}
           </select>
         </div>
 
-        {/* Bulk select toggle if manager */}
-        {isManager && (
-          <button 
-            onClick={() => {
-              if (checkedLeads.length === filteredLeads.length) setCheckedLeads([]);
-              else setCheckedLeads(filteredLeads.map(l => l.id));
-            }}
-            className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 hover:underline cursor-pointer"
-          >
-            {checkedLeads.length > 0 ? `Selected (${checkedLeads.length})` : 'Select'}
-          </button>
+        {canAssign && (
+          <div className="flex items-center gap-1 shrink-0">
+            <button
+              type="button"
+              onClick={() => setShowRulesModal(true)}
+              title="Auto-assign rules"
+              className="px-2 py-1 rounded-lg text-[11px] font-bold text-violet-700 dark:text-violet-300 bg-violet-50 dark:bg-violet-500/10 border border-violet-200 dark:border-violet-500/20 hover:bg-violet-100 flex items-center gap-1"
+            >
+              <FaRandom size={10} /> Rules
+            </button>
+            <button
+              type="button"
+              onClick={() => { setSelectMode(m => !m); setCheckedLeads([]); }}
+              className={`px-2 py-1 rounded-lg text-[11px] font-bold border flex items-center gap-1 ${selectMode ? 'bg-emerald-500 text-slate-950 border-emerald-500' : 'text-emerald-700 dark:text-emerald-400 border-emerald-300 dark:border-emerald-500/30 hover:bg-emerald-50 dark:hover:bg-emerald-500/10'}`}
+            >
+              <FaCheckSquare size={10} /> {selectMode ? 'Done' : 'Bulk assign'}
+            </button>
+          </div>
         )}
       </div>
 
-      {/* 6. BULK ACTIONS BAR (When leads checked) */}
-      {checkedLeads.length > 0 && (
-        <div className="p-2.5 bg-emerald-950/60 border-b border-emerald-500/30 flex items-center justify-between gap-2 text-xs shrink-0">
-          <span className="font-bold text-emerald-300">
-            {checkedLeads.length} leads
-          </span>
-          <div className="flex items-center gap-1">
-            <select 
+      {/* 6. BULK ASSIGN BAR */}
+      {canAssign && selectMode && (
+        <div className="p-2.5 bg-emerald-50 dark:bg-emerald-950/50 border-b border-emerald-200 dark:border-emerald-500/30 space-y-2 shrink-0">
+          <div className="flex items-center justify-between text-xs">
+            <span className="font-bold text-emerald-800 dark:text-emerald-300">{checkedLeads.length} selected</span>
+            <div className="flex items-center gap-2">
+              <button type="button" className="font-semibold text-emerald-700 dark:text-emerald-400 hover:underline"
+                onClick={() => setCheckedLeads(filteredLeads.map(l => l.id))}>All {filteredLeads.length}</button>
+              <button type="button" className="font-semibold text-emerald-700 dark:text-emerald-400 hover:underline"
+                onClick={() => setCheckedLeads(filteredLeads.filter(l => !l.assignedTo).map(l => l.id))}>Unassigned</button>
+              {checkedLeads.length > 0 && <button type="button" className="font-semibold text-slate-500 hover:underline" onClick={() => setCheckedLeads([])}>Clear</button>}
+            </div>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <select
               value={quickAssignStaffId}
+              disabled={checkedLeads.length === 0 || bulkBusy}
               onChange={(e) => {
                 const sId = e.target.value;
                 setQuickAssignStaffId(sId);
-                if (sId) handleBulkAction('ASSIGN', sId);
+                if (sId) {
+                  const c = coordinators.find(x => String(x.id) === String(sId));
+                  if (window.confirm(`Assign ${checkedLeads.length} chat(s) to ${c?.firstName || 'this coordinator'}?`)) handleBulkAction('ASSIGN', sId);
+                  else setQuickAssignStaffId('');
+                }
               }}
-              className="bg-slate-900 border border-white/10 text-xs rounded-lg px-2 py-1 outline-none text-slate-200"
+              className="flex-1 min-w-0 bg-white dark:bg-slate-900 border border-emerald-300 dark:border-white/10 text-xs rounded-lg px-2 py-1.5 outline-none text-slate-800 dark:text-slate-200 disabled:opacity-50"
             >
-              <option value="">Assign to...</option>
-              {coordinators.map(c => (
-                <option key={c.id} value={c.id}>{c.firstName}</option>
-              ))}
+              <option value="">Assign / re-assign to…</option>
+              {coordinators.map(c => <option key={c.id} value={c.id}>{c.firstName} {c.lastName || ''}</option>)}
             </select>
-            <button 
-              onClick={() => handleBulkAction('MARK_READ')}
-              className="px-2 py-1 bg-slate-800 border border-white/10 rounded-lg text-slate-300 hover:bg-slate-700"
-            >
-              Mark Read
-            </button>
+            <button type="button" disabled={checkedLeads.length === 0 || bulkBusy} onClick={() => handleBulkAction('AUTO_ASSIGN')}
+              title="Distribute by the auto-assign rules"
+              className="px-2 py-1.5 rounded-lg text-[11px] font-bold bg-violet-600 text-white disabled:opacity-40 flex items-center gap-1"><FaRandom size={10} /> Auto</button>
+            <button type="button" disabled={checkedLeads.length === 0 || bulkBusy}
+              onClick={() => { if (window.confirm(`Remove the owner from ${checkedLeads.length} chat(s)?`)) handleBulkAction('UNASSIGN'); }}
+              className="px-2 py-1.5 rounded-lg text-[11px] font-bold bg-white dark:bg-slate-800 border border-slate-200 dark:border-white/10 text-slate-600 dark:text-slate-300 disabled:opacity-40">Unassign</button>
+            <button type="button" disabled={checkedLeads.length === 0 || bulkBusy} onClick={() => handleBulkAction('MARK_READ')}
+              className="px-2 py-1.5 rounded-lg text-[11px] font-bold bg-white dark:bg-slate-800 border border-slate-200 dark:border-white/10 text-slate-600 dark:text-slate-300 disabled:opacity-40">Read</button>
           </div>
         </div>
       )}
@@ -772,15 +788,17 @@ export default function ContactSidebar({ activeMode, selectedLead, setSelectedLe
             return (
               <div 
                 key={lead.id}
-                onClick={() => handleLeadClick(lead)}
+                onClick={() => (canAssign && selectMode
+                  ? setCheckedLeads(prev => (prev.includes(lead.id) ? prev.filter(id => id !== lead.id) : [...prev, lead.id]))
+                  : handleLeadClick(lead))}
                 className={`px-3 py-2.5 mx-1.5 my-1 rounded-xl flex items-start gap-3 cursor-pointer transition-all relative border ${
                   isSelected 
                     ? 'bg-emerald-50 dark:bg-emerald-500/10 border-emerald-500/40 dark:border-emerald-500/30 text-slate-900 dark:text-white shadow-sm border-l-4 border-l-emerald-500' 
                     : 'border-transparent hover:bg-slate-100/80 hover:border-slate-200/60 dark:hover:bg-white/[0.04] dark:hover:border-white/5 text-slate-700 dark:text-slate-300'
                 }`}
               >
-                {/* Optional Checkbox */}
-                {checkedLeads.length > 0 && (
+                {/* Bulk-select checkbox (managers) */}
+                {canAssign && selectMode && (
                   <div className="pt-2 shrink-0" onClick={(e) => e.stopPropagation()}>
                     <input 
                       type="checkbox" 
@@ -823,22 +841,30 @@ export default function ContactSidebar({ activeMode, selectedLead, setSelectedLe
                 <div className="flex-1 min-w-0">
                   {/* Row 1: Name + Time */}
                   <div className="flex items-center justify-between mb-0.5">
-                    <h4 className="font-bold text-xs text-slate-900 dark:text-white truncate">
-                      {displayName}
+                    <h4 className={`text-xs text-slate-900 dark:text-white truncate flex items-center gap-1 min-w-0 ${lead.unreadCount > 0 ? 'font-black' : 'font-bold'}`}>
+                      <span className="truncate">{displayName}</span>
+                      {lead.webUser && (
+                        <span title={`Registered on the website${lead.webUser.name ? ` as ${lead.webUser.name}` : ''}`}
+                          className="shrink-0 inline-flex items-center gap-0.5 text-[8.5px] font-black uppercase tracking-wide text-sky-700 dark:text-sky-300 bg-sky-100 dark:bg-sky-500/15 px-1 py-px rounded">
+                          <FaGlobe size={7} /> Web
+                        </span>
+                      )}
                     </h4>
-                    <span className="text-[10px] text-slate-400 dark:text-slate-400 font-medium shrink-0 ml-1">
+                    <span className={`text-[10px] font-medium shrink-0 ml-1 ${lead.unreadCount > 0 ? 'text-emerald-600 dark:text-emerald-400 font-bold' : 'text-slate-400'}`}>
                       {timeLabel}
                     </span>
                   </div>
 
                   {/* Row 2: Message preview with double-checks */}
                   <div className="flex items-center gap-1 text-[11px] text-slate-600 dark:text-slate-400 mb-1.5">
-                    <span className="text-sky-500 dark:text-sky-400 shrink-0 flex items-center" title="Delivered">
-                      ✓✓
+                    <span className={`truncate ${lead.unreadCount > 0 ? 'text-slate-900 dark:text-white font-semibold' : ''}`}>
+                      {String(lead.lastMessage || '—').replace(/^\[Replying to: ".*?"\]\s*/s, '↩ ')}
                     </span>
-                    <span className="truncate">
-                      {lead.lastMessage || 'Sorry we missed your call. We will call you back soon.'}
-                    </span>
+                    {lead.unreadCount > 0 && (
+                      <span className="ml-auto shrink-0 min-w-[18px] h-[18px] px-1 rounded-full bg-emerald-500 text-white text-[10px] font-black flex items-center justify-center shadow-md shadow-emerald-500/30" title={`${lead.unreadCount} unread`}>
+                        {lead.unreadCount > 99 ? '99+' : lead.unreadCount}
+                      </span>
+                    )}
                   </div>
 
                   {/* Row 3: Badges (Countdown timer + Owner tag) */}
@@ -862,11 +888,7 @@ export default function ContactSidebar({ activeMode, selectedLead, setSelectedLe
                 </div>
 
                 {/* Unread badge indicator */}
-                {lead.unreadCount > 0 && (
-                  <span className="absolute top-3 right-3 min-w-4 h-4 px-1 rounded-full bg-emerald-500 text-slate-950 text-[9px] font-black flex items-center justify-center shadow-md shadow-emerald-500/30">
-                    {lead.unreadCount}
-                  </span>
-                )}
+
               </div>
             );
           })
@@ -874,6 +896,14 @@ export default function ContactSidebar({ activeMode, selectedLead, setSelectedLe
       </div>
 
       {/* MODALS */}
+      {showRulesModal && canAssign && (
+        <AutoAssignRulesModal
+          coordinators={coordinators}
+          businessId={filters?.selectedBusiness}
+          onClose={() => setShowRulesModal(false)}
+          onSaved={() => { setShowRulesModal(false); fetchCoordinatorsAndQuotas(); fetchLeads(false); }}
+        />
+      )}
       {showPermissionsModal && (
         <CallPermissionsWidget onClose={() => setShowPermissionsModal(false)} />
       )}

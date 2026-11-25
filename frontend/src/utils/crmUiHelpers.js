@@ -2,14 +2,14 @@
 
 export const getAvatarColor = (nameOrPhone = '') => {
   const colors = [
-    { bg: 'bg-gradient-to-br from-indigo-500 to-purple-600', text: 'text-white', border: 'border-indigo-400/30' },
-    { bg: 'bg-gradient-to-br from-emerald-500 to-teal-600', text: 'text-white', border: 'border-emerald-400/30' },
-    { bg: 'bg-gradient-to-br from-amber-500 to-orange-600', text: 'text-white', border: 'border-amber-400/30' },
-    { bg: 'bg-gradient-to-br from-sky-500 to-blue-600', text: 'text-white', border: 'border-sky-400/30' },
-    { bg: 'bg-gradient-to-br from-rose-500 to-pink-600', text: 'text-white', border: 'border-rose-400/30' },
-    { bg: 'bg-gradient-to-br from-violet-500 to-fuchsia-600', text: 'text-white', border: 'border-violet-400/30' },
-    { bg: 'bg-gradient-to-br from-teal-500 to-cyan-600', text: 'text-white', border: 'border-teal-400/30' },
-    { bg: 'bg-gradient-to-br from-blue-500 to-indigo-700', text: 'text-white', border: 'border-blue-400/30' },
+    { bg: 'bg-linear-to-br from-indigo-500 to-purple-600', text: 'text-white', border: 'border-indigo-400/30' },
+    { bg: 'bg-linear-to-br from-emerald-500 to-teal-600', text: 'text-white', border: 'border-emerald-400/30' },
+    { bg: 'bg-linear-to-br from-amber-500 to-orange-600', text: 'text-white', border: 'border-amber-400/30' },
+    { bg: 'bg-linear-to-br from-sky-500 to-blue-600', text: 'text-white', border: 'border-sky-400/30' },
+    { bg: 'bg-linear-to-br from-rose-500 to-pink-600', text: 'text-white', border: 'border-rose-400/30' },
+    { bg: 'bg-linear-to-br from-violet-500 to-fuchsia-600', text: 'text-white', border: 'border-violet-400/30' },
+    { bg: 'bg-linear-to-br from-teal-500 to-cyan-600', text: 'text-white', border: 'border-teal-400/30' },
+    { bg: 'bg-linear-to-br from-blue-500 to-indigo-700', text: 'text-white', border: 'border-blue-400/30' },
   ];
   let hash = 0;
   const str = String(nameOrPhone || '');

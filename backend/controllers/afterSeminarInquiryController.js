@@ -1,3 +1,4 @@
+const { attachReactions } = require('../utils/chatReactions');
 const { PrismaClient } = require('@prisma/client');
 const prisma = new PrismaClient();
 const axios = require('axios');
@@ -2518,7 +2519,7 @@ exports.getMessages = async (req, res) => {
 
         await prisma.lead.update({ where: { id: parsedLeadId }, data: { unreadCount: 0 } }).catch(() => {});
         const messages = await prisma.chatMessage.findMany({ where: { leadId: parsedLeadId }, orderBy: { createdAt: 'asc' } });
-        res.status(200).json(messages);
+        res.status(200).json(attachReactions(messages));
     } catch (error) { 
         console.error("Error in afterSeminar getMessages:", error);
         res.status(500).json({ error: "Failed to fetch messages" }); 

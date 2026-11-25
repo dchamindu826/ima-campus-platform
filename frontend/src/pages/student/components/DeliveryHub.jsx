@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import LmsPageHeader from './LmsPageHeader';
 import { createPortal } from 'react-dom';
 import { Truck, Package, MapPin, CheckCircle, AlertTriangle, XCircle, Clock, Image as ImageIcon, Loader2, Copy, Globe, X, ChevronRight } from 'lucide-react';
 import axios from "../../../api/axios";
@@ -43,16 +44,7 @@ export default function DeliveryHub() {
 
     return (
         <div className="w-full max-w-6xl mx-auto animate-fade-in pb-20 font-sans">
-            {/* Header Section */}
-            <div className="flex items-center gap-4 mb-8 pb-6 border-b border-white/20">
-                <div className="w-14 h-14 md:w-16 md:h-16 rounded-2xl bg-blue-500/10 flex items-center justify-center shrink-0 border border-blue-500/20 shadow-lg shadow-blue-500/10">
-                    <Truck size={30} className="text-blue-500"/>
-                </div>
-                <div>
-                    <h2 className="text-2xl md:text-4xl font-black text-white tracking-wide uppercase">Delivery Hub</h2>
-                    <p className="text-white/80 font-medium mt-1 text-sm font-medium">Track your study materials and tutes in real-time.</p>
-                </div>
-            </div>
+            <LmsPageHeader icon={Truck} eyebrow="Tute delivery" title="Delivery Hub" subtitle="Track your study materials and tutes in real-time." tone="blue" />
 
             {/* Empty State */}
             {deliveries.length === 0 ? (

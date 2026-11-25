@@ -109,7 +109,7 @@ const StudentDashboardV2 = () => {
   }
 
   return (
-    <div className="min-h-[100dvh] w-full relative overflow-hidden font-sans transition-colors duration-300 bg-[#F4F7FC] text-slate-900 dark:bg-[#070b12] dark:text-white">
+    <div id="lms-root" className="lms-shell min-h-[100dvh] w-full relative overflow-hidden font-sans transition-colors duration-300 bg-[#FBF7F3] text-slate-900 dark:bg-[#070b12] dark:text-white">
       
       {/* Crisp Bright Studio Light / Deep Midnight Ambient Background */}
       <div 
@@ -117,7 +117,7 @@ const StudentDashboardV2 = () => {
         style={{
           backgroundImage: isDarkMode
             ? 'radial-gradient(circle at 15% 15%, rgba(242, 107, 37, 0.08) 0%, transparent 45%), radial-gradient(circle at 85% 85%, rgba(29, 189, 179, 0.06) 0%, transparent 45%), radial-gradient(circle at 50% 50%, #070B12 0%, #03060A 100%)'
-            : 'radial-gradient(circle at 88% 12%, rgba(242, 107, 37, 0.09) 0%, transparent 42%), radial-gradient(circle at 18% 88%, rgba(29, 189, 179, 0.09) 0%, transparent 44%), linear-gradient(145deg, #F8FAFF 0%, #F1F6FD 52%, #F3FBF9 100%)'
+            : 'radial-gradient(900px 520px at 92% -8%, rgba(255, 166, 102, 0.30) 0%, transparent 60%), radial-gradient(760px 520px at 8% 108%, rgba(45, 212, 191, 0.22) 0%, transparent 60%), radial-gradient(620px 420px at 55% 45%, rgba(255, 237, 213, 0.55) 0%, transparent 70%), linear-gradient(150deg, #FFF8F2 0%, #F6F8FF 50%, #F0FBF8 100%)'
         }}
       />
 
@@ -134,7 +134,7 @@ const StudentDashboardV2 = () => {
           <main className="flex-1 flex flex-col h-full overflow-hidden relative z-10 w-full lg:py-4 lg:pr-4 lg:pl-3">
             
             {/* Mobile-only Compact Drawer Toggle (Top desktop banner removed) */}
-            <div className="lg:hidden px-3.5 pt-3 pb-2 flex items-center justify-between bg-white dark:bg-[#0c121e]/90 border-b border-slate-200 dark:border-white/10 shrink-0">
+            <div className="lg:hidden px-3.5 pt-3 pb-2 flex items-center justify-between bg-white/80 backdrop-blur-xl dark:bg-[#0c121e]/90 border-b border-orange-100 dark:border-white/10 shrink-0">
               <button 
                 onClick={() => setSidebarOpen(true)} 
                 className="p-2 rounded-xl text-slate-700 hover:text-slate-900 dark:text-slate-200 dark:hover:text-white bg-slate-100 hover:bg-slate-200 dark:bg-white/10 dark:hover:bg-white/20 border border-slate-200/80 dark:border-white/10 transition-all cursor-pointer flex items-center gap-2 text-xs font-bold"
@@ -147,7 +147,7 @@ const StudentDashboardV2 = () => {
             </div>
 
             {/* Main Content Area - Luminous Crisp Surface Panel */}
-            <div className="flex-1 overflow-y-auto lg:rounded-3xl bg-white dark:bg-[#0c121e]/85 border-t lg:border border-slate-200/90 dark:border-white/10 shadow-[0_12px_40px_-14px_rgba(15,23,42,0.08)] dark:shadow-[0_8px_32px_rgba(0,0,0,0.3)] relative w-full custom-scrollbar">
+            <div className="lms-main-panel flex-1 overflow-y-auto lg:rounded-[32px] bg-white/40 backdrop-blur-xl dark:bg-[#0c121e]/85 border-t lg:border border-white/80 dark:border-white/10 shadow-[0_20px_60px_-24px_rgba(194,94,34,0.22)] dark:shadow-[0_8px_32px_rgba(0,0,0,0.3)] relative w-full custom-scrollbar">
               <div className="w-full min-h-full p-3 sm:p-5 md:p-6 lg:p-7 mx-auto transition-all duration-300">
                 
                 {/* Administrative / Fee Alerts */}

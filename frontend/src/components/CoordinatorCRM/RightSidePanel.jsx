@@ -11,6 +11,7 @@ import { Phone, User, Tag, Ban, Plus, X, ChevronRight, CheckCircle2, ShieldCheck
 import toast from 'react-hot-toast';
 import { useCall } from '../../contexts/CallContext';
 import { getAvatarColor, getInitials } from '../../utils/crmUiHelpers';
+import { canAssignLeadsClient, isCoordinationStaff } from '../../utils/crmPermissions';
 
 export default function RightSidePanel({ 
   selectedLead, 
@@ -21,6 +22,8 @@ export default function RightSidePanel({
   onClose 
 }) {
   const { startOutboundCall } = useCall?.() || {};
+  const loggedUser = JSON.parse(localStorage.getItem('user') || '{}');
+  const canAssign = canAssignLeadsClient(loggedUser);
   const [studentDetails, setStudentDetails] = useState(null);
   const [loading, setLoading] = useState(false);
   const [showResetModal, setShowResetModal] = useState(false);
@@ -76,7 +79,15 @@ export default function RightSidePanel({
     try {
       const token = localStorage.getItem('token');
       const res = await axios.get('/admin/staff', { headers: { Authorization: `Bearer ${token}` } });
-      const list = (res.data || []).filter(s => s && ['COORDINATOR', 'CALLER', 'STAFF', 'MANAGER', 'SYSTEM_ADMIN'].includes(s.role?.toUpperCase()));
+      let list = (res.data || []).filter(isCoordinationStaff);
+      if (selectedBusiness) {
+        const bizId = String(selectedBusiness).toLowerCase();
+        const scoped = list.filter(c => {
+          const bl = String(c.businessType || '').toLowerCase().split(',').map(b => b.trim());
+          return bl.includes('all') || bl.includes(bizId) || String(c.businessId || '') === bizId;
+        });
+        if (scoped.length > 0) list = scoped;
+      }
       setCoordinators(list);
     } catch (e) {}
   };
@@ -174,25 +185,28 @@ export default function RightSidePanel({
   };
 
   const handleOwnerChange = async (newOwnerId) => {
+    if (!canAssign) return;
+    const previous = selectedOwnerId;
+    const ownerObj = coordinators.find(c => String(c.id) === String(newOwnerId));
+    const label = newOwnerId ? `${ownerObj?.firstName || 'this coordinator'}` : 'nobody (unassigned)';
+    if (!window.confirm(`Re-assign ${selectedLead?.name || selectedLead?.phone} to ${label}?`)) return;
     setSelectedOwnerId(newOwnerId);
-    if (!newOwnerId) return;
     setIsAssigningOwner(true);
     try {
       const token = localStorage.getItem('token');
-      await axios.post('/coordinator-crm/leads/assign', {
-        type: 'bulk',
-        staffId: newOwnerId,
-        leadIds: [selectedLead.id],
-        batchId: selectedBatchId || selectedLead.batchId
-      }, { headers: { Authorization: `Bearer ${token}` } });
-      toast.success("Owner updated successfully!");
+      // Only THIS lead — bulk-action works on the exact lead ids sent
+      await axios.post('/coordinator-crm/leads/bulk-action', newOwnerId
+        ? { action: 'ASSIGN', staffId: newOwnerId, leadIds: [selectedLead.id] }
+        : { action: 'UNASSIGN', leadIds: [selectedLead.id] },
+      { headers: { Authorization: `Bearer ${token}` } });
+      toast.success(newOwnerId ? `Assigned to ${ownerObj?.firstName || 'coordinator'}` : 'Owner removed');
       if (selectedLead) {
-        selectedLead.assignedTo = parseInt(newOwnerId);
-        const ownerObj = coordinators.find(c => String(c.id) === String(newOwnerId));
-        if (ownerObj) selectedLead.assignedUser = ownerObj;
+        selectedLead.assignedTo = newOwnerId ? parseInt(newOwnerId) : null;
+        selectedLead.assignedUser = ownerObj || null;
       }
     } catch (e) {
-      toast.error("Failed to reassign owner");
+      setSelectedOwnerId(previous);
+      toast.error(e.response?.data?.error || "Failed to re-assign owner");
     } finally {
       setIsAssigningOwner(false);
     }
@@ -275,6 +289,73 @@ export default function RightSidePanel({
             • Active Free Seminar Lead
           </p>
         </div>
+        {/* WEB REGISTRATION — is this WhatsApp number registered on the website? */}
+        {loading && !studentDetails ? (
+          <div className="h-24 rounded-2xl bg-slate-100 dark:bg-white/5 animate-pulse" />
+        ) : studentDetails?.isEnrolled && studentDetails?.student ? (
+          <div className="rounded-2xl border border-sky-200 dark:border-sky-500/20 bg-gradient-to-br from-sky-50 to-white dark:from-sky-500/10 dark:to-transparent p-3 space-y-3">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-black uppercase tracking-wider text-sky-700 dark:text-sky-300 flex items-center gap-1.5">
+                <CheckCircle2 size={12} /> Registered on web
+              </span>
+              <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${studentDetails.hasApprovedPayment ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300' : studentDetails.hasPendingPayment ? 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300' : 'bg-slate-100 text-slate-600 dark:bg-white/10 dark:text-slate-300'}`}>
+                {studentDetails.hasApprovedPayment ? 'Paid student' : studentDetails.hasPendingPayment ? 'Payment pending' : 'No payment yet'}
+              </span>
+            </div>
+            <div className="flex items-center gap-3">
+              {(() => {
+                const webPic = resolveAvatarUrl(studentDetails.student.image, selectedLead?.phone, axios.defaults.baseURL);
+                return webPic
+                  ? <img src={webPic} alt="" className="w-12 h-12 rounded-xl object-cover border border-white shadow" />
+                  : <div className={`w-12 h-12 rounded-xl ${avatarColor.bg} text-white font-bold flex items-center justify-center`}>{getInitials(`${studentDetails.student.firstName} ${studentDetails.student.lastName || ''}`)}</div>;
+              })()}
+              <div className="min-w-0 text-left">
+                <div className="text-sm font-bold text-slate-900 dark:text-white truncate">{studentDetails.student.firstName} {studentDetails.student.lastName}</div>
+                <div className="text-[11px] text-slate-500 truncate">{studentDetails.student.phone}{studentDetails.student.city ? ` · ${studentDetails.student.city}` : ''}</div>
+                {selectedLead?.name && selectedLead.name !== `${studentDetails.student.firstName} ${studentDetails.student.lastName}`.trim() && (
+                  <div className="text-[10.5px] text-slate-400 truncate">WhatsApp name: {selectedLead.name}</div>
+                )}
+              </div>
+            </div>
+
+            <div>
+              <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">Enrolled programmes</div>
+              {(studentDetails.uniqueEnrollments || []).length === 0 ? (
+                <div className="text-[11px] text-slate-500">Not enrolled in any programme yet</div>
+              ) : (
+                <div className="space-y-1.5">
+                  {studentDetails.uniqueEnrollments.map((en, i) => (
+                    <div key={i} className="p-2 rounded-xl bg-white dark:bg-slate-900/60 border border-slate-100 dark:border-white/5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[11.5px] font-bold text-slate-800 dark:text-slate-100 truncate">{en.batchName}</span>
+                        <span className={`text-[9.5px] font-bold px-1.5 py-0.5 rounded-full shrink-0 ${en.status === 1 ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300' : 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300'}`}>
+                          {en.status === 1 ? 'Active' : 'Pending'}
+                        </span>
+                      </div>
+                      <div className="text-[10.5px] text-slate-500 truncate">{en.businessName} · {en.groupName} · {en.classTypeName}</div>
+                      {en.courses?.length > 0 && (
+                        <div className="flex flex-wrap gap-1 mt-1">
+                          {en.courses.map(c => <span key={c.id} className="text-[9.5px] font-semibold px-1.5 py-0.5 rounded bg-slate-100 dark:bg-white/10 text-slate-600 dark:text-slate-300">{c.name}</span>)}
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="flex gap-2">
+              <button type="button" onClick={handleGhostLogin} className="dark-preserve flex-1 py-1.5 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-[11px] font-semibold">Ghost login</button>
+              <button type="button" onClick={() => setShowResetModal(true)} className="flex-1 py-1.5 bg-slate-200 dark:bg-slate-700 text-slate-800 dark:text-white rounded-lg text-[11px] font-semibold">Reset password</button>
+            </div>
+          </div>
+        ) : (
+          <div className="rounded-2xl border border-dashed border-slate-300 dark:border-white/10 p-3 text-center">
+            <div className="text-[11px] font-bold text-slate-600 dark:text-slate-300">Not registered on the website</div>
+            <div className="text-[10.5px] text-slate-500 mt-0.5">No web account uses this WhatsApp number yet.</div>
+          </div>
+        )}
+
 
         {/* 3. FOUR QUICK ACTION CIRCULAR BUTTONS (Call, Owner, Label, Block) */}
         <div className="grid grid-cols-4 gap-2 pt-1 border-t border-b border-slate-200/80 dark:border-white/5 py-3">
@@ -305,6 +386,8 @@ export default function RightSidePanel({
           {/* Owner */}
           <button 
             type="button"
+            disabled={!canAssign}
+            title={canAssign ? 'Re-assign owner' : 'Only managers can re-assign'}
             onClick={() => document.getElementById('owner-select-field')?.focus()}
             className="flex flex-col items-center gap-1.5 group cursor-pointer"
           >
@@ -370,6 +453,11 @@ export default function RightSidePanel({
           <h4 className="text-xs font-bold text-slate-900 dark:text-white">
             Customer Owner
           </h4>
+          {!canAssign ? (
+            <div className="w-full bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-white/10 rounded-xl p-2.5 text-xs font-semibold text-slate-800 dark:text-slate-200">
+              {assignedCoordinator ? `${assignedCoordinator.firstName} ${assignedCoordinator.lastName || ''}` : 'Unassigned'}
+            </div>
+          ) : (
           <select 
             id="owner-select-field"
             value={selectedOwnerId}
@@ -380,10 +468,11 @@ export default function RightSidePanel({
             <option value="" className="bg-white text-slate-900 dark:bg-slate-900 dark:text-slate-400">Unassigned (No Owner)</option>
             {coordinators.map(c => (
               <option key={c.id} value={c.id} className="bg-white text-slate-900 dark:bg-slate-900 dark:text-slate-200">
-                {c.firstName} {c.lastName || ''} ({c.role})
+                {c.firstName} {c.lastName || ''}
               </option>
             ))}
           </select>
+          )}
           <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
             The assigned coordinator handles calls and chats with this student.
           </p>
@@ -487,35 +576,6 @@ export default function RightSidePanel({
             {allocating ? 'Allocating...' : 'Allocate to Batch'}
           </button>
         </div>
-
-        {/* 11. REGISTERED STUDENT PROFILE (Preserved LMS Feature) */}
-        {studentDetails?.isEnrolled && (
-          <div className="p-3 bg-emerald-50/60 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/50 rounded-xl space-y-3">
-            <div className="flex items-center gap-2 text-emerald-800 dark:text-emerald-300 text-xs font-bold">
-              <CheckCircle2 size={14} className="text-emerald-600" /> Registered Student
-            </div>
-            <div className="text-xs text-slate-700 dark:text-slate-300 space-y-1">
-              <p><span className="text-slate-400">Name:</span> {studentDetails.student?.firstName} {studentDetails.student?.lastName}</p>
-              <p><span className="text-slate-400">Address:</span> {studentDetails.student?.city || 'Sri Lanka'}</p>
-            </div>
-            <div className="flex gap-2 pt-1">
-              <button 
-                type="button"
-                onClick={handleGhostLogin}
-                className="flex-1 py-1.5 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-xs font-semibold"
-              >
-                Ghost Login
-              </button>
-              <button 
-                type="button"
-                onClick={() => setShowResetModal(true)}
-                className="flex-1 py-1.5 bg-slate-200 dark:bg-slate-700 text-slate-800 dark:text-white rounded-lg text-xs font-semibold"
-              >
-                Reset Password
-              </button>
-            </div>
-          </div>
-        )}
 
       </div>
 

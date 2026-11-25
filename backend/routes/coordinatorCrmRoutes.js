@@ -83,6 +83,7 @@ router.get('/master-todo-stats', verifyToken, todoStatsController.getMasterTodoS
 // Quick Reply Routes
 router.get('/quick-replies', verifyToken, quickReplyController.getQuickReplies);
 router.post('/quick-replies', verifyToken, quickReplyController.createQuickReply);
+router.put('/quick-replies/:id', verifyToken, quickReplyController.updateQuickReply);
 router.delete('/quick-replies/:id', verifyToken, quickReplyController.deleteQuickReply);
 
 module.exports = router;
