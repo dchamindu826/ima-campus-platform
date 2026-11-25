@@ -445,7 +445,7 @@ function PaymentDetail({ pay, canAct, businesses, allCourses, onDone }) {
   return (
     <div className="space-y-4">
       {/* summary */}
-      <div className="rounded-[24px] p-5 bg-[var(--card)] shadow-[var(--tile-shadow)]">
+      <div className="rounded-[24px] p-5 bg-[var(--card)] border border-[var(--line)] shadow-[var(--tile-shadow)]">
         <div className="flex flex-wrap items-start gap-4">
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-1.5">
@@ -478,7 +478,7 @@ function PaymentDetail({ pay, canAct, businesses, allCourses, onDone }) {
 
       {/* slips + breakdown */}
       <div className="grid lg:grid-cols-2 gap-4">
-        <div className="rounded-[24px] p-5 bg-[var(--card)] shadow-[var(--tile-shadow)]">
+        <div className="rounded-[24px] p-5 bg-[var(--card)] border border-[var(--line)] shadow-[var(--tile-shadow)]">
           <div className="text-[13px] font-extrabold text-[var(--text)] mb-3">Slips & documents</div>
           {pay.slips?.length ? (
             <div className="grid grid-cols-3 gap-2">
@@ -498,7 +498,7 @@ function PaymentDetail({ pay, canAct, businesses, allCourses, onDone }) {
           )}
         </div>
 
-        <div className="rounded-[24px] p-5 bg-[var(--card)] shadow-[var(--tile-shadow)]">
+        <div className="rounded-[24px] p-5 bg-[var(--card)] border border-[var(--line)] shadow-[var(--tile-shadow)]">
           <div className="text-[13px] font-extrabold text-[var(--text)] mb-3">Subjects</div>
           <div className="space-y-1.5">
             {subs.map((s) => (
@@ -529,7 +529,7 @@ function PaymentDetail({ pay, canAct, businesses, allCourses, onDone }) {
 
       {/* actions */}
       {canAct && tiles.length > 0 && (
-        <div className="rounded-[24px] p-5 bg-[var(--card)] shadow-[var(--tile-shadow)]">
+        <div className="rounded-[24px] p-5 bg-[var(--card)] border border-[var(--line)] shadow-[var(--tile-shadow)]">
           {!mode ? (
             <>
               <div className="flex items-center justify-between mb-3">
@@ -543,7 +543,7 @@ function PaymentDetail({ pay, canAct, businesses, allCourses, onDone }) {
               <div className="grid grid-cols-2 md:grid-cols-3 gap-2.5">
                 {tiles.map((a) => (
                   <button key={a.key} type="button" onClick={() => setMode(a.key)}
-                    className="group text-left p-4 rounded-2xl bg-[var(--card2)] hover:bg-[var(--card)] hover:shadow-[0_0_0_2px_var(--orange)] transition min-h-[104px] flex flex-col">
+                    className="group text-left p-4 rounded-2xl bg-[var(--card2)] border border-transparent hover:border-[#F26B25]/40 hover:bg-[var(--card)] hover:shadow-[0_8px_20px_-6px_rgba(242,107,37,0.2)] transition min-h-[104px] flex flex-col">
                     <span className={`w-10 h-10 rounded-xl flex items-center justify-center ${toneClass[a.tone]}`}><a.icon size={19} /></span>
                     <span className="mt-auto pt-2 text-[14px] font-extrabold text-[var(--text)]">{a.label}</span>
                     <span className="text-[11.5px] text-[var(--muted)] leading-snug">{a.sub}</span>
@@ -597,7 +597,7 @@ export default function ReviewDrawer({ student, section, allPayments, canAct, bu
 
   const MiniCard = ({ p }) => (
     <button type="button" onClick={() => setSelId(p.id)}
-      className={`w-full text-left p-3.5 rounded-2xl transition ${sel?.id === p.id ? 'bg-[var(--card)] shadow-[0_0_0_2px_var(--orange)]' : 'bg-[var(--card)] hover:shadow-[var(--tile-shadow)] opacity-90 hover:opacity-100'}`}>
+      className={`w-full text-left p-3.5 rounded-2xl border transition-all ${sel?.id === p.id ? 'bg-[var(--card)] border-[#F26B25] shadow-[0_4px_16px_-4px_rgba(242,107,37,0.35)]' : 'bg-[var(--card)] border-[var(--line)] hover:border-[#F26B25]/40 opacity-90 hover:opacity-100'}`}>
       <div className="flex items-center justify-between gap-2">
         <Chip tone={STATUS_TONE[sectionOf(p)] || 'muted'}>{sectionOf(p)}</Chip>
         <span className="text-[15px] font-extrabold text-[var(--text)]">{lkr(p.amount)}</span>
@@ -614,7 +614,7 @@ export default function ReviewDrawer({ student, section, allPayments, canAct, bu
         <style>{'@keyframes slideIn{from{transform:translateX(40px);opacity:0}to{transform:none;opacity:1}}'}</style>
         {/* header */}
         <header className="flex items-center gap-4 px-5 sm:px-7 py-4 border-b border-[var(--line)] bg-[var(--card)]">
-          <span className="w-12 h-12 rounded-2xl bg-[var(--navy)] text-white flex items-center justify-center text-[15px] font-extrabold shrink-0">{initials(student.studentName)}</span>
+          <span className="w-12 h-12 rounded-2xl bg-gradient-to-br from-[#F26B25] to-[#D9521A] text-white shadow-md shadow-orange-500/25 flex items-center justify-center text-[15px] font-black shrink-0">{initials(student.studentName)}</span>
           <div className="min-w-0 flex-1">
             <div className="text-[18px] font-extrabold text-[var(--text)] truncate">{student.studentName}</div>
             <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[12.5px] text-[var(--muted)] font-semibold">

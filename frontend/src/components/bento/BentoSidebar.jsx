@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useTheme } from '../../contexts/ThemeContext';
 import {
@@ -61,6 +61,13 @@ export default function BentoSidebar({
   const location = useLocation();
   const { isDarkMode, toggleThemeMode } = useTheme();
   const [filterQuery, setFilterQuery] = useState('');
+
+  useEffect(() => {
+    const el = document.querySelector('.mi.on');
+    if (el) {
+      el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    }
+  }, [location.pathname]);
 
   const rawRole = loggedInUser?.role || 'STAFF';
   const roleName = rawRole.replace(/_/g, ' ');
@@ -225,7 +232,7 @@ export default function BentoSidebar({
           placeholder="Filter menu…"
           value={filterQuery}
           onChange={(e) => setFilterQuery(e.target.value)}
-          className="text-[#0F172A] dark:text-[#F2F4F5] bg-white dark:bg-[#111518] placeholder:text-slate-400 dark:placeholder:text-[#7E8A93]"
+          className="!text-[#F2F4F5] !bg-[#151A1F] border border-[#20272D] focus:!border-[#F26B25] placeholder:!text-[#7E8A93]"
         />
       </div>
 
@@ -243,9 +250,10 @@ export default function BentoSidebar({
                   className={`mi ${active ? 'on' : ''}`}
                   onClick={onCloseMobileDrawer}
                   title={item.label}
+                  style={active ? { background: 'linear-gradient(135deg, #F26B25 0%, #D9521A 100%)', color: '#FFFFFF', fontWeight: 700, boxShadow: '0 8px 24px -6px rgba(242, 107, 37, 0.7)' } : undefined}
                 >
-                  <div className="icon">{item.icon}</div>
-                  <div className="lbl">{item.label}</div>
+                  <div className="icon" style={{ color: active ? '#FFFFFF' : undefined }}>{item.icon}</div>
+                  <div className="lbl" style={{ color: active ? '#FFFFFF' : undefined, fontWeight: active ? 700 : undefined }}>{item.label}</div>
                 </Link>
               );
             })}
@@ -269,8 +277,9 @@ export default function BentoSidebar({
               justifyContent: 'center',
               padding: '6px 0',
               borderRadius: 9,
-              background: !isDarkMode ? '#17B8AE' : 'transparent',
-              color: !isDarkMode ? '#0B0F14' : 'var(--mu, #98A3AC)',
+              background: !isDarkMode ? '#F26B25' : 'transparent',
+              color: !isDarkMode ? '#FFFFFF' : 'var(--mu, #98A3AC)',
+              boxShadow: !isDarkMode ? '0 4px 14px rgba(242, 107, 37, 0.45)' : 'none',
               border: 0,
               cursor: 'pointer',
               transition: 'all .2s',

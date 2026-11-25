@@ -1,3 +1,17 @@
 /* Payment review screen: it opts out of the legacy light-mode remap with .dark-preserve,
    but .dark-preserve also forces white text — give this screen its own theme text colour back. */
 .pr-root.dark-preserve { color: var(--text) !important; }
+
+/* In Light mode, make sure select elements and dropdowns have warm borders and styling */
+html[data-theme="light"] .pr-root select,
+html:not(.dark) .pr-root select {
+  background-color: var(--card) !important;
+  border-color: var(--line) !important;
+  color: var(--text) !important;
+}
+
+html[data-theme="light"] .pr-root select:focus,
+html:not(.dark) .pr-root select:focus {
+  border-color: var(--orange) !important;
+  box-shadow: 0 0 0 3px rgba(242, 107, 37, 0.15) !important;
+}

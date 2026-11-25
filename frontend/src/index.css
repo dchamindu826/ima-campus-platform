@@ -50,8 +50,8 @@ body {
 
 html[data-theme="light"] body,
 html:not(.dark) body {
-  background-color: #F4F7FC !important;
-  color: #0F172A;
+  background-color: #FFF6EC !important;
+  color: #14110F;
 }
 
 /* Keep the SM48 detached dark sidebar immune to global light-mode overrides */

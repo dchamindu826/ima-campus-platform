@@ -186,7 +186,7 @@ export default function BentoHeader({ onOpenPaymentModal }) {
           <button
             type="button"
             className="btn or"
-            style={{ textDecoration: 'none', background: '#F26A21', color: '#0B0F14', fontWeight: 700, borderRadius: 12, padding: '8px 16px', display: 'flex', alignItems: 'center', gap: 6, border: 0, cursor: 'pointer' }}
+            style={{ textDecoration: 'none', background: '#F26B25', color: '#FFFFFF', fontWeight: 800, borderRadius: 14, padding: '9px 18px', display: 'flex', alignItems: 'center', gap: 6, border: 0, cursor: 'pointer', boxShadow: '0 8px 20px -6px rgba(242, 107, 37, 0.5)' }}
             onClick={() => window.dispatchEvent(new CustomEvent('open-create-programme-modal'))}
           >
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round">
@@ -198,7 +198,7 @@ export default function BentoHeader({ onOpenPaymentModal }) {
           <Link
             to="/admin/finance"
             className="btn or"
-            style={{ textDecoration: 'none', background: '#F26A21', color: '#0B0F14', fontWeight: 700, borderRadius: 12, padding: '8px 16px', display: 'flex', alignItems: 'center', gap: 6 }}
+            style={{ textDecoration: 'none', background: '#F26B25', color: '#FFFFFF', fontWeight: 800, borderRadius: 14, padding: '9px 18px', display: 'flex', alignItems: 'center', gap: 6, boxShadow: '0 8px 20px -6px rgba(242, 107, 37, 0.5)' }}
             onClick={onOpenPaymentModal}
           >
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round">

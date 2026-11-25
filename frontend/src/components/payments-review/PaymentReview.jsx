@@ -203,38 +203,38 @@ export default function PaymentReview({ loggedInUser }) {
           <p className="m-0 mt-1 text-[13.5px] text-[var(--muted)]">New LMS payments arrive in <b className="text-[var(--text)]">Pending</b> in the order they were made. Click a student to review.</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <div className="flex p-1 rounded-2xl bg-[var(--card)] shadow-[var(--tile-shadow)]">
-            <button type="button" onClick={() => setMode('manual')} className={`h-9 px-3.5 rounded-xl text-[13px] font-extrabold ${mode === 'manual' ? 'bg-[var(--text)] text-[var(--card)]' : 'text-[var(--muted)]'}`}>Manual</button>
-            <button type="button" onClick={() => (mode === 'ai' ? null : setPwOpen(true))} className={`h-9 px-3.5 rounded-xl text-[13px] font-extrabold flex items-center gap-1.5 ${mode === 'ai' ? 'bg-[var(--teal)] text-[#0B1226]' : 'text-[var(--muted)]'}`}><ShieldCheck size={15} /> AI verify</button>
+          <div className="flex p-1 rounded-2xl bg-[var(--card)] border border-[var(--line)] shadow-[var(--tile-shadow)]">
+            <button type="button" onClick={() => setMode('manual')} className={`h-9 px-3.5 rounded-xl text-[13px] font-extrabold transition-all ${mode === 'manual' ? 'bg-[#F26B25] text-white shadow-md shadow-orange-500/25' : 'text-[var(--muted)] hover:text-[var(--text)]'}`}>Manual</button>
+            <button type="button" onClick={() => (mode === 'ai' ? null : setPwOpen(true))} className={`h-9 px-3.5 rounded-xl text-[13px] font-extrabold flex items-center gap-1.5 transition-all ${mode === 'ai' ? 'bg-[var(--teal)] text-[#0B1226]' : 'text-[var(--muted)] hover:text-[var(--text)]'}`}><ShieldCheck size={15} /> AI verify</button>
           </div>
-          <button type="button" onClick={() => setShowStaff(true)} className="h-11 px-4 rounded-2xl bg-[var(--card)] shadow-[var(--tile-shadow)] text-[13px] font-extrabold flex items-center gap-2"><Users size={16} /> Staff</button>
-          <button type="button" onClick={() => setShowExport(true)} className="h-11 px-4 rounded-2xl bg-[var(--card)] shadow-[var(--tile-shadow)] text-[13px] font-extrabold flex items-center gap-2"><Download size={16} /> Export</button>
-          <button type="button" onClick={() => load(true)} className="w-11 h-11 rounded-2xl bg-[var(--card)] shadow-[var(--tile-shadow)] flex items-center justify-center" title="Refresh"><RefreshCw size={16} className={refreshing ? 'animate-spin' : ''} /></button>
+          <button type="button" onClick={() => setShowStaff(true)} className="h-11 px-4 rounded-2xl bg-[var(--card)] border border-[var(--line)] shadow-[var(--tile-shadow)] text-[13px] font-extrabold flex items-center gap-2 hover:border-[#F26B25]/40 transition"><Users size={16} /> Staff</button>
+          <button type="button" onClick={() => setShowExport(true)} className="h-11 px-4 rounded-2xl bg-[var(--card)] border border-[var(--line)] shadow-[var(--tile-shadow)] text-[13px] font-extrabold flex items-center gap-2 hover:border-[#F26B25]/40 transition"><Download size={16} /> Export</button>
+          <button type="button" onClick={() => load(true)} className="w-11 h-11 rounded-2xl bg-[var(--card)] border border-[var(--line)] shadow-[var(--tile-shadow)] flex items-center justify-center hover:border-[#F26B25]/40 transition" title="Refresh"><RefreshCw size={16} className={refreshing ? 'animate-spin' : ''} /></button>
         </div>
       </div>
 
       {mode === 'ai' ? (
-        <div className="rounded-[28px] bg-[var(--card)] shadow-[var(--tile-shadow)] overflow-hidden"><AISlipVerification loggedInUser={loggedInUser} /></div>
+        <div className="rounded-[28px] bg-[var(--card)] border border-[var(--line)] shadow-[var(--tile-shadow)] overflow-hidden"><AISlipVerification loggedInUser={loggedInUser} /></div>
       ) : (
         <>
           {/* stat tiles */}
           <div className="grid grid-cols-2 xl:grid-cols-4 gap-4 mb-5">
-            <button type="button" onClick={() => setSection('Pending')} className="text-left rounded-[26px] p-5 text-white min-h-[132px] flex flex-col" style={{ background: 'radial-gradient(360px 200px at 100% 0%, rgba(255,170,122,.5), transparent 60%), linear-gradient(135deg,#F26B25,#C9501A)' }}>
+            <button type="button" onClick={() => setSection('Pending')} className="text-left rounded-[26px] p-5 text-white min-h-[132px] flex flex-col border border-[#F26B25]/40 shadow-[0_12px_28px_-8px_rgba(242,107,37,0.5)] transition hover:scale-[1.01]" style={{ background: 'radial-gradient(360px 200px at 100% 0%, rgba(255,170,122,.5), transparent 60%), linear-gradient(135deg,#F26B25,#C9501A)' }}>
               <span className="flex items-center gap-2 text-[12.5px] font-extrabold uppercase tracking-[0.08em] text-white/80"><Inbox size={15} /> Waiting for review</span>
               <span className="mt-auto text-[34px] font-extrabold leading-none tracking-[-0.02em]">{stats.pendingStudents}<span className="text-[15px] font-bold text-white/80"> students</span></span>
               <span className="text-[12.5px] text-white/85 font-semibold mt-1">{stats.pendingPayments} payments{stats.oldest ? ` · oldest ${waitingFor(stats.oldest)} ago` : ''}</span>
             </button>
-            <button type="button" onClick={() => { setSection('Pending'); setFilters((f) => ({ ...f, flag: 'Mismatch' })); }} className="text-left rounded-[26px] p-5 bg-[var(--card)] shadow-[var(--tile-shadow)] min-h-[132px] flex flex-col">
+            <button type="button" onClick={() => { setSection('Pending'); setFilters((f) => ({ ...f, flag: 'Mismatch' })); }} className="text-left rounded-[26px] p-5 bg-[var(--card)] border border-[var(--line)] shadow-[var(--tile-shadow)] min-h-[132px] flex flex-col transition hover:border-[#E5384F]/40 hover:shadow-[0_8px_25px_-8px_rgba(229,56,79,0.2)]">
               <span className="w-10 h-10 rounded-xl bg-[rgba(229,56,79,0.12)] text-[#E5384F] flex items-center justify-center"><AlertTriangle size={18} /></span>
               <span className="mt-auto text-[26px] font-extrabold leading-none">{stats.mismatch}</span>
               <span className="text-[12.5px] text-[var(--muted)] font-bold mt-1">Amount mismatches in pending</span>
             </button>
-            <button type="button" onClick={() => setSection('Post Pay')} className="text-left rounded-[26px] p-5 bg-[var(--card)] shadow-[var(--tile-shadow)] min-h-[132px] flex flex-col">
-              <span className="w-10 h-10 rounded-xl bg-[var(--orangeSoft)] text-[var(--orangeText)] flex items-center justify-center"><Timer size={18} /></span>
+            <button type="button" onClick={() => setSection('Post Pay')} className="text-left rounded-[26px] p-5 bg-[var(--card)] border border-[var(--line)] shadow-[var(--tile-shadow)] min-h-[132px] flex flex-col transition hover:border-[#F26B25]/40 hover:shadow-[0_8px_25px_-8px_rgba(242,107,37,0.2)]">
+              <span className="w-10 h-10 rounded-xl bg-[var(--orangeSoft)] text-[#F26B25] flex items-center justify-center"><Timer size={18} /></span>
               <span className="mt-auto text-[26px] font-extrabold leading-none">{stats.postPay}</span>
               <span className="text-[12.5px] text-[var(--muted)] font-bold mt-1">On Post Pay{stats.soon ? ` · ${stats.soon} end within 24h` : ''}</span>
             </button>
-            <div className="rounded-[26px] p-5 bg-[var(--card)] shadow-[var(--tile-shadow)] min-h-[132px] flex flex-col">
+            <div className="rounded-[26px] p-5 bg-[var(--card)] border border-[var(--line)] shadow-[var(--tile-shadow)] min-h-[132px] flex flex-col transition hover:border-[#15803D]/40 hover:shadow-[0_8px_25px_-8px_rgba(21,128,61,0.2)]">
               <span className="w-10 h-10 rounded-xl bg-[var(--okSoft)] text-[var(--ok)] flex items-center justify-center"><CheckCircle2 size={18} /></span>
               <span className="mt-auto text-[26px] font-extrabold leading-none">{stats.approvedToday}</span>
               <span className="text-[12.5px] text-[var(--muted)] font-bold mt-1">Approved today · {lkr(stats.approvedTodaySum)}</span>
@@ -245,13 +245,23 @@ export default function PaymentReview({ loggedInUser }) {
           <div className="flex items-center gap-2 mb-4 overflow-x-auto pb-1 [scrollbar-width:none]">
             {SECTIONS.map((t) => (
               <button key={t.key} type="button" onClick={() => setSection(t.key)}
-                className={`shrink-0 h-12 pl-4 pr-3 rounded-2xl text-[14px] font-extrabold flex items-center gap-2.5 transition ${section === t.key ? 'bg-[var(--text)] text-[var(--card)] shadow-[var(--tile-shadow)]' : 'bg-[var(--card)] text-[var(--muted)] hover:text-[var(--text)] shadow-[var(--tile-shadow)]'}`}>
+                className={`shrink-0 h-12 pl-4 pr-3.5 rounded-2xl text-[14px] font-extrabold flex items-center gap-2.5 transition-all duration-200 border ${
+                  section === t.key 
+                    ? 'bg-gradient-to-r from-[#F26B25] to-[#D9521A] text-white border-[#F26B25] shadow-[0_10px_24px_-8px_rgba(242,107,37,0.6)]' 
+                    : 'bg-[var(--card)] text-[var(--muted)] hover:text-[var(--text)] border-[var(--line)] hover:border-[#F26B25]/40 shadow-[var(--tile-shadow)]'
+                }`}>
                 {t.label}
-                <span className={`min-w-[26px] h-6 px-2 rounded-full text-[12px] flex items-center justify-center ${section === t.key ? 'bg-[var(--orange)] text-white' : t.key === 'Pending' && counts.Pending ? 'bg-[var(--orange)] text-white' : 'bg-[var(--card2)] text-[var(--muted)]'}`}>{counts[t.key] || 0}</span>
+                <span className={`min-w-[24px] h-6 px-2 rounded-full text-[11.5px] font-black flex items-center justify-center ${
+                  section === t.key 
+                    ? 'bg-white text-[#F26B25]' 
+                    : t.key === 'Pending' && counts.Pending 
+                      ? 'bg-[#F26B25] text-white' 
+                      : 'bg-[var(--card2)] text-[var(--muted)]'
+                }`}>{counts[t.key] || 0}</span>
               </button>
             ))}
             <div className="relative shrink-0">
-              <button type="button" onClick={() => setMoreOpen((v) => !v)} className={`h-12 px-4 rounded-2xl text-[14px] font-extrabold flex items-center gap-2 shadow-[var(--tile-shadow)] ${inMore ? 'bg-[var(--text)] text-[var(--card)]' : 'bg-[var(--card)] text-[var(--muted)]'}`}>
+              <button type="button" onClick={() => setMoreOpen((v) => !v)} className={`h-12 px-4 rounded-2xl text-[14px] font-extrabold flex items-center gap-2 border shadow-[var(--tile-shadow)] transition-all ${inMore ? 'bg-gradient-to-r from-[#F26B25] to-[#D9521A] text-white border-[#F26B25] shadow-[0_10px_24px_-8px_rgba(242,107,37,0.6)]' : 'bg-[var(--card)] text-[var(--muted)] hover:text-[var(--text)] border-[var(--line)] hover:border-[#F26B25]/40'}`}>
                 <MoreHorizontal size={17} /> {inMore ? activeMeta.label : 'More'}
               </button>
             </div>
@@ -259,7 +269,7 @@ export default function PaymentReview({ loggedInUser }) {
           {moreOpen && (
             <div className="flex gap-2 mb-4 -mt-1">
               {MORE_SECTIONS.map((t) => (
-                <button key={t.key} type="button" onClick={() => { setSection(t.key); setMoreOpen(false); }} className={`h-10 px-3.5 rounded-xl text-[13px] font-extrabold flex items-center gap-2 ${section === t.key ? 'bg-[var(--orange)] text-white' : 'bg-[var(--card)] text-[var(--muted)]'}`}>
+                <button key={t.key} type="button" onClick={() => { setSection(t.key); setMoreOpen(false); }} className={`h-10 px-3.5 rounded-xl text-[13px] font-extrabold flex items-center gap-2 border transition ${section === t.key ? 'bg-gradient-to-r from-[#F26B25] to-[#D9521A] text-white border-[#F26B25] shadow-md shadow-orange-500/30' : 'bg-[var(--card)] text-[var(--muted)] border-[var(--line)] hover:border-[#F26B25]/40'}`}>
                   {t.label} <span className="opacity-80">{counts[t.key] || 0}</span>
                 </button>
               ))}
@@ -267,12 +277,12 @@ export default function PaymentReview({ loggedInUser }) {
           )}
 
           {/* search + filters */}
-          <div className="rounded-[22px] bg-[var(--card)] shadow-[var(--tile-shadow)] p-2.5 mb-4">
+          <div className="rounded-[22px] bg-[var(--card)] border border-[var(--line)] shadow-[var(--tile-shadow)] p-3 mb-4">
             <div className="flex flex-wrap items-center gap-2">
               <div className="relative flex-1 min-w-[220px]">
                 <Search size={17} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--muted)]" />
                 <input value={filters.search} onChange={(e) => setFilters({ ...filters, search: e.target.value })} placeholder="Search name, STU no, phone or payment ID (searches all sections)"
-                  className="w-full h-11 pl-10 pr-3 rounded-xl bg-[var(--card2)] text-[var(--text)] text-[14px] font-semibold outline-none border border-transparent focus:border-[var(--orange)]" />
+                  className="w-full h-11 pl-10 pr-3 rounded-xl bg-[var(--card2)] text-[var(--text)] text-[14px] font-semibold outline-none border border-transparent focus:border-[#F26B25] focus:ring-2 focus:ring-[#F26B25]/20" />
               </div>
               <select value={filters.flag} onChange={(e) => setFilters({ ...filters, flag: e.target.value })} className={sel}>
                 <option value="All">All payments</option>
@@ -280,11 +290,11 @@ export default function PaymentReview({ loggedInUser }) {
                 <option value="Upgrade">Upgrade slips</option>
                 <option value="Installment">Installments</option>
               </select>
-              <button type="button" onClick={() => setShowFilters((v) => !v)} className={`h-11 px-4 rounded-xl text-[13.5px] font-extrabold flex items-center gap-2 ${showFilters || activeFilterCount ? 'bg-[var(--orangeSoft)] text-[var(--orangeText)]' : 'bg-[var(--card2)] text-[var(--text)]'}`}>
+              <button type="button" onClick={() => setShowFilters((v) => !v)} className={`h-11 px-4 rounded-xl text-[13.5px] font-extrabold flex items-center gap-2 transition ${showFilters || activeFilterCount ? 'bg-[#F26B25] text-white shadow-md shadow-orange-500/25' : 'bg-[var(--card2)] text-[var(--text)] hover:border-[#F26B25]/40 border border-transparent'}`}>
                 <SlidersHorizontal size={16} /> Filters{activeFilterCount ? ` · ${activeFilterCount}` : ''}
               </button>
               {(activeFilterCount > 0 || filters.search) && (
-                <button type="button" onClick={() => setFilters({ search: '', businessId: 'All', batchId: 'All', classType: 'All', method: 'All', dateFrom: '', dateTo: '', flag: 'All' })} className="h-11 px-3 rounded-xl text-[13px] font-bold text-[var(--muted)] hover:text-[var(--text)] flex items-center gap-1"><X size={15} /> Clear</button>
+                <button type="button" onClick={() => setFilters({ search: '', businessId: 'All', batchId: 'All', classType: 'All', method: 'All', dateFrom: '', dateTo: '', flag: 'All' })} className="h-11 px-3 rounded-xl text-[13px] font-bold text-[var(--muted)] hover:text-[#F26B25] flex items-center gap-1 transition-colors"><X size={15} /> Clear</button>
               )}
             </div>
             {showFilters && (
@@ -341,26 +351,26 @@ export default function PaymentReview({ loggedInUser }) {
                 const cd = section === 'Post Pay' ? countdown(r.items.find((x) => x.validUntil)?.validUntil, now) : null;
                 return (
                   <button key={r.studentId} type="button" onClick={() => setOpenStudent(r)}
-                    className="group w-full text-left rounded-[22px] bg-[var(--card)] shadow-[var(--tile-shadow)] p-3.5 sm:p-4 flex items-center gap-3.5 transition hover:shadow-[0_0_0_2px_var(--orange)]">
-                    {section === 'Pending' && <span className="hidden sm:flex w-8 text-[12px] font-extrabold text-[var(--muted)] justify-center">{idx + 1}</span>}
-                    <span className="w-12 h-12 rounded-2xl bg-[var(--card2)] text-[var(--text)] flex items-center justify-center text-[14px] font-extrabold shrink-0 relative">
+                    className="group w-full text-left rounded-[22px] bg-[var(--card)] border border-[var(--line)] shadow-[var(--tile-shadow)] p-3.5 sm:p-4 flex items-center gap-3.5 transition-all duration-200 hover:border-[#F26B25]/70 hover:shadow-[0_10px_28px_-10px_rgba(242,107,37,0.25)] hover:translate-y-[-1px]">
+                    {section === 'Pending' && <span className="hidden sm:flex w-8 text-[12px] font-black text-[var(--muted)] justify-center">{idx + 1}</span>}
+                    <span className="w-12 h-12 rounded-2xl bg-gradient-to-br from-[#F26B25]/15 to-[#F26B25]/5 text-[#F26B25] border border-[#F26B25]/25 flex items-center justify-center text-[14px] font-black shrink-0 relative shadow-sm ring-2 ring-[#F26B25]/10 group-hover:scale-105 transition-transform">
                       {initials(r.studentName)}
-                      {multi && <span className="absolute -top-1.5 -right-1.5 min-w-[22px] h-[22px] px-1 rounded-full bg-[var(--orange)] text-white text-[11px] font-extrabold flex items-center justify-center ring-2 ring-[var(--card)]">{r.items.length}</span>}
+                      {multi && <span className="absolute -top-1.5 -right-1.5 min-w-[22px] h-[22px] px-1 rounded-full bg-[#F26B25] text-white text-[11px] font-black flex items-center justify-center ring-2 ring-[var(--card)] shadow-sm">{r.items.length}</span>}
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                        <span className="text-[15px] font-extrabold truncate max-w-[260px]">{r.studentName}</span>
+                        <span className="text-[15px] font-black truncate max-w-[260px] text-[var(--text)] group-hover:text-[#F26B25] transition-colors">{r.studentName}</span>
                         <span className="text-[12px] font-bold text-[var(--muted)]">{r.studentNo}</span>
-                        {p.phone && p.phone !== 'N/A' && <span className="hidden md:inline text-[12px] font-semibold text-[var(--muted)]">{p.phone}</span>}
+                        {p.phone && p.phone !== 'N/A' && <span className="hidden md:inline text-[12px] font-bold text-[var(--muted)]">{p.phone}</span>}
                       </span>
-                      <span className="mt-1 flex flex-wrap items-center gap-1.5">
-                        <span className="text-[12.5px] font-semibold text-[var(--muted)] truncate max-w-[340px]">{p.business} · {p.batch}</span>
+                      <span className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                        <span className="text-[12.5px] font-bold text-[var(--muted)] truncate max-w-[340px]">{p.business} · {p.batch}</span>
                         <Chip tone={p.classType === 2 ? 'warn' : 'teal'}>{p.classType === 2 ? 'Paper' : 'Theory'}</Chip>
                         {p.type === 'Installment' && <Chip>Installment</Chip>}
                         {r.items.some((x) => x.isUpgrade) && <Chip tone="navy">Upgrade</Chip>}
                         {isOnline(p) && <Chip tone="navy">Online</Chip>}
                         {mm && <Chip tone="danger"><AlertTriangle size={11} /> Mismatch</Chip>}
-                        {multi && <Chip tone="warn"><Layers size={11} /> {r.items.length} payments</Chip>}
+                        {multi && <Chip tone="orange"><Layers size={11} /> {r.items.length} payments</Chip>}
                         {Number(p.walletBalance) < 0 && <Chip tone="danger"><Wallet size={11} /> Arrears</Chip>}
                       </span>
                     </span>
@@ -368,20 +378,20 @@ export default function PaymentReview({ loggedInUser }) {
                       {cd ? (
                         <>
                           <Chip tone={cd.expired ? 'danger' : 'warn'}><Timer size={11} /> {cd.label}</Chip>
-                          <span className="w-full h-1.5 rounded-full bg-[var(--card2)] overflow-hidden"><span className="block h-full bg-[var(--orange)] rounded-full" style={{ width: `${cd.pct}%` }} /></span>
+                          <span className="w-full h-1.5 rounded-full bg-[var(--card2)] overflow-hidden"><span className="block h-full bg-[#F26B25] rounded-full" style={{ width: `${cd.pct}%` }} /></span>
                         </>
                       ) : section === 'Upcoming' ? (
                         <span className="text-[12px] font-bold text-[var(--muted)]">Due {p.dueDate || '—'}</span>
                       ) : (
                         <span className="text-[12px] font-bold text-[var(--muted)] flex items-center gap-1"><Clock3 size={12} /> {fmtDateTime(section === 'Pending' ? p.createdAt || p.date : r.last.updatedAt || r.last.createdAt)}</span>
                       )}
-                      {section === 'Pending' && p.createdAt && <span className="text-[11.5px] font-extrabold text-[var(--orangeText)]">waiting {waitingFor(p.createdAt)}</span>}
+                      {section === 'Pending' && p.createdAt && <span className="text-[11.5px] font-black text-[#F26B25]">waiting {waitingFor(p.createdAt)}</span>}
                     </span>
                     <span className="text-right shrink-0 min-w-[110px]">
-                      <span className="block text-[17px] font-extrabold">{lkr(r.total)}</span>
+                      <span className="block text-[17px] font-black text-[var(--text)] group-hover:text-[#F26B25] transition-colors">{lkr(r.total)}</span>
                       {multi && <span className="block text-[11.5px] text-[var(--muted)] font-bold">{r.items.length} payments</span>}
                     </span>
-                    <ChevronRight size={18} className="text-[var(--muted)] shrink-0 group-hover:translate-x-0.5 transition-transform" />
+                    <ChevronRight size={18} className="text-[var(--muted)] shrink-0 group-hover:translate-x-1 group-hover:text-[#F26B25] transition-all" />
                   </button>
                 );
               })}
