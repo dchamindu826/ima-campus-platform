@@ -1,0 +1,3 @@
+/* Payment review screen: it opts out of the legacy light-mode remap with .dark-preserve,
+   but .dark-preserve also forces white text — give this screen its own theme text colour back. */
+.pr-root.dark-preserve { color: var(--text) !important; }

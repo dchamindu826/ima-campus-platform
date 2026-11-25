@@ -245,33 +245,52 @@ export default function CourseView({ courseId, onBack }) {
         return `${m} Mins`;
     };
 
-    // 🔥 Updated UI Layout: Fully Mobile-Optimized with Responsive Thumbnails & Padding 🔥
+    const resolveThumbnailUrl = (thumb) => {
+        if (!thumb) return null;
+        if (thumb.startsWith('http://') || thumb.startsWith('https://')) return thumb;
+        const base = (axios.defaults.baseURL || '').replace('/api', '');
+        if (thumb.startsWith('/uploads/') || thumb.startsWith('uploads/')) {
+            return `${base}${thumb.startsWith('/') ? '' : '/'}${thumb}`;
+        }
+        return `${base}/storage/documents/${thumb}`;
+    };
+
+    // 🔥 Updated UI Layout: Sunrise-themed with contrast for light and dark modes
     const renderRow = (item, index) => {
         const isTest = activeTab === 'testRanking' || activeTab === 'sPapers' || activeTab === 'papers';
         const paperType = item.paper?.paperType || (item.contentType === 'sPaper' ? 'STRUCTURED' : 'MCQ');
         const timerMode = item.paper?.timerMode || 'FLEXIBLE';
+        const thumbUrl = resolveThumbnailUrl(item.thumbnail);
 
         return (
-            <div key={item.id} className="bg-black/30 hover:bg-white/10 border border-white/5 hover:border-red-500/30 p-2.5 sm:p-3.5 md:p-4 rounded-xl sm:rounded-2xl transition-all flex flex-col md:flex-row justify-between items-start md:items-center gap-2.5 sm:gap-4 md:gap-6 group">
-                <div className="flex items-start gap-2.5 sm:gap-4 md:gap-5 flex-1 w-full min-w-0">
+            <div key={item.id} className="bg-[var(--sr-card)] hover:bg-[var(--sr-card-2,#fbf9f5)] border border-[var(--sr-card-border,rgba(0,0,0,0.08))] hover:border-[#F26B25]/40 p-4 sm:p-5 rounded-2xl sm:rounded-3xl shadow-sm hover:shadow-md transition-all flex flex-col md:flex-row justify-between items-start md:items-center gap-4 group">
+                <div className="flex items-start gap-3 sm:gap-4 md:gap-5 flex-1 w-full min-w-0">
                     
                     {/* Responsive Thumbnail */}
-                    <div className="w-24 sm:w-32 md:w-44 aspect-[16/10] shrink-0 rounded-lg sm:rounded-xl bg-black/60 border border-white/10 overflow-hidden relative flex items-center justify-center shadow-md">
-                        {item.thumbnail ? (
-                            <img src={`${getBaseUrl()}/storage/documents/${item.thumbnail}`} alt="thumb" className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
-                        ) : activeTab === 'documents' ? (
-                            <div className="w-full h-full flex flex-col items-center justify-center gap-1.5 bg-yellow-950/30 text-yellow-400 border border-yellow-500/20">
-                                <FileText size={26} />
-                                <span className="text-[10px] font-black uppercase tracking-wider">Document PDF</span>
-                            </div>
-                        ) : isTest ? (
-                            <div className={`w-full h-full flex flex-col items-center justify-center gap-1.5 ${paperType === 'MCQ' ? 'bg-emerald-950/40 text-emerald-400' : paperType === 'STRUCTURED' ? 'bg-purple-950/40 text-purple-400' : 'bg-blue-950/40 text-blue-400'}`}>
-                                <Trophy size={26} />
-                                <span className="text-[10px] font-black uppercase tracking-wider">Test Exam</span>
-                            </div>
-                        ) : (
-                            <img src="/logo.png" alt="default-thumb" className="w-12 sm:w-16 md:w-20 h-auto opacity-30 object-contain drop-shadow-lg" />
-                        )}
+                    <div className="w-28 sm:w-36 md:w-48 aspect-[16/10] shrink-0 rounded-xl sm:rounded-2xl bg-gradient-to-br from-[#0B1226] to-[#1A2547] border border-[var(--sr-card-border,rgba(0,0,0,0.08))] overflow-hidden relative flex items-center justify-center shadow-sm">
+                        {thumbUrl ? (
+                            <img 
+                                src={thumbUrl} 
+                                alt={item.title || "thumbnail"} 
+                                className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                                onError={(e) => {
+                                    e.currentTarget.style.display = 'none';
+                                    const fallback = e.currentTarget.parentElement?.querySelector('.thumb-fallback');
+                                    if (fallback) fallback.style.display = 'flex';
+                                }}
+                            />
+                        ) : null}
+                        <div 
+                            style={{ display: thumbUrl ? 'none' : 'flex' }}
+                            className="thumb-fallback w-full h-full flex flex-col items-center justify-center gap-1.5 p-2 text-center text-white"
+                        >
+                            <span className="w-10 h-10 rounded-full bg-white/15 flex items-center justify-center text-[#F26B25] shadow">
+                                {isTest ? <Trophy size={18} /> : activeTab === 'documents' ? <FileText size={18} /> : <Play size={18} fill="currentColor" />}
+                            </span>
+                            <span className="text-[10px] font-black uppercase tracking-wider text-white/80 line-clamp-1">
+                                {item.title || (isTest ? "Test Exam" : activeTab === 'documents' ? "Document" : "Lesson Video")}
+                            </span>
+                        </div>
                     </div>
 
                     {/* Title & Details */}
@@ -280,62 +299,70 @@ export default function CourseView({ courseId, onBack }) {
                             {isTest && (
                                 <div className="flex items-center gap-2 mb-1.5 flex-wrap">
                                     <span className={`text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-md ${
-                                        paperType === 'MCQ' ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30' :
-                                        paperType === 'STRUCTURED' ? 'bg-purple-500/20 text-purple-300 border border-purple-500/30' :
-                                        'bg-blue-500/20 text-blue-300 border border-blue-500/30'
+                                        paperType === 'MCQ' ? 'bg-emerald-500/20 text-emerald-600 dark:text-emerald-300 border border-emerald-500/30' :
+                                        paperType === 'STRUCTURED' ? 'bg-purple-500/20 text-purple-600 dark:text-purple-300 border border-purple-500/30' :
+                                        'bg-blue-500/20 text-blue-600 dark:text-blue-300 border border-blue-500/30'
                                     }`}>
                                         {paperType === 'MCQ' ? 'MCQ Only' : paperType === 'STRUCTURED' ? 'Structure Essay' : 'MCQ + Structured'}
                                     </span>
-                                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-white/5 border border-white/10 text-slate-300 flex items-center gap-1">
-                                        <Clock size={11} className="text-emerald-400" />
+                                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-[var(--sr-card-2,#f5f3ee)] border border-[var(--sr-card-border,rgba(0,0,0,0.08))] text-[var(--sr-text)] flex items-center gap-1">
+                                        <Clock size={11} className="text-emerald-500" />
                                         {formatDuration(item.paper?.durationMinutes || item.paperTime)}
                                     </span>
                                     {timerMode === 'SCHEDULED' && item.paper?.scheduledStartTime && (
-                                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-amber-500/20 text-amber-300 border border-amber-500/30">
+                                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-amber-500/20 text-amber-600 dark:text-amber-300 border border-amber-500/30">
                                             ⏰ Scheduled: {new Date(item.paper.scheduledStartTime).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
                                         </span>
                                     )}
                                 </div>
                             )}
 
-                            <h4 className="text-white font-bold text-xs sm:text-sm md:text-base break-words leading-tight sm:leading-snug line-clamp-3 md:line-clamp-none mb-1.5" title={item.title}>
+                            <h4 className="text-[var(--sr-text)] font-black text-sm sm:text-base md:text-lg break-words leading-tight sm:leading-snug mb-1.5" title={item.title}>
                                 {item.title}
                             </h4>
                         </div>
 
-                        <p className="text-[10px] sm:text-xs text-white/70 font-medium flex items-center gap-1.5">
-                            <CalendarDays size={14} className="text-red-400 shrink-0"/> 
-                            <span>{item.date ? new Date(item.date).toDateString() : 'No Date'}</span>
+                        <p className="text-[11px] sm:text-xs text-[var(--sr-muted)] font-bold flex items-center gap-2 flex-wrap">
+                            <span className="flex items-center gap-1">
+                                <CalendarDays size={13} className="text-[#F26B25] shrink-0"/> 
+                                <span>{item.date ? new Date(item.date).toDateString() : 'Active Session'}</span>
+                            </span>
+                            {item.durationMinutes && (
+                                <span>· ⏱️ {formatDuration(item.durationMinutes)}</span>
+                            )}
+                            {item.startTime && item.endTime && (
+                                <span>· 🕒 {item.startTime} - {item.endTime}</span>
+                            )}
                         </p>
                     </div>
                 </div>
                 
                 {/* Action Buttons */}
-                <div className="w-full md:w-auto flex shrink-0 pt-2 sm:pt-2.5 md:pt-0 border-t border-white/5 md:border-0">
+                <div className="w-full md:w-auto flex shrink-0 pt-2 sm:pt-2.5 md:pt-0 border-t border-[var(--sr-card-border,rgba(0,0,0,0.06))] md:border-0">
                     {activeTab === 'live' && (
-                        <a href={item.link} target="_blank" rel="noreferrer" className="w-full md:w-max bg-red-600 hover:bg-red-500 text-white font-bold px-4 sm:px-6 py-2 sm:py-2.5 rounded-xl text-xs sm:text-sm flex items-center justify-center gap-2 transition-all shadow-md">
-                            <Video size={15}/> Join Live
+                        <a href={item.link} target="_blank" rel="noreferrer" className="w-full md:w-max bg-[#F26B25] hover:bg-[#D9521A] text-white font-black px-5 py-2.5 rounded-xl text-xs sm:text-sm flex items-center justify-center gap-2 transition-all shadow-md">
+                            <Video size={16}/> Join Live
                         </a>
                     )}
                     {activeTab === 'recordings' && (
                         <div className="flex flex-wrap items-center gap-2 w-full md:w-auto">
                             {(item.youtubeLink || (item.link && (item.link.includes('youtube.com') || item.link.includes('youtu.be')))) && (
-                                <button onClick={() => handlePlayVideo(item, 'yt')} title="Play via YouTube" className="flex-1 md:flex-none bg-red-600/20 hover:bg-red-600 text-red-500 hover:text-white font-bold px-3 sm:px-4 py-2 sm:py-2.5 rounded-xl text-xs sm:text-sm flex items-center justify-center gap-1.5 border border-red-500/30 transition-all shadow-md">
-                                    <FaYoutube size={16} /> YouTube
+                                <button onClick={() => handlePlayVideo(item, 'yt')} title="Play via YouTube" className="flex-1 md:flex-none bg-[#FF0000] hover:bg-[#CC0000] text-white font-black px-4 py-2.5 rounded-xl text-xs sm:text-sm flex items-center justify-center gap-1.5 transition-all shadow-md cursor-pointer hover:scale-105 active:scale-95">
+                                    <FaYoutube size={16} /> Watch YouTube
                                 </button>
                             )}
                             {item.vimeoLink && (
-                                <button onClick={() => handlePlayVideo(item, 'vimeo')} title="Play via Vimeo" className="flex-1 md:flex-none bg-blue-600/20 hover:bg-blue-600 text-blue-400 hover:text-white font-bold px-3 sm:px-4 py-2 sm:py-2.5 rounded-xl text-xs sm:text-sm flex items-center justify-center gap-1.5 border border-blue-500/30 transition-all shadow-md">
+                                <button onClick={() => handlePlayVideo(item, 'vimeo')} title="Play via Vimeo" className="flex-1 md:flex-none bg-[#1AB7EA] hover:bg-[#1593bd] text-white font-black px-4 py-2.5 rounded-xl text-xs sm:text-sm flex items-center justify-center gap-1.5 transition-all shadow-md cursor-pointer hover:scale-105 active:scale-95">
                                     <FaVimeo size={16} /> Vimeo
                                 </button>
                             )}
                             {(item.link && !item.link.includes('youtube.com') && !item.link.includes('youtu.be')) && (
-                                <button onClick={() => handlePlayVideo(item, 'zoom')} title="Play via Zoom" className="flex-1 md:flex-none bg-blue-600/20 hover:bg-blue-600 text-blue-400 hover:text-white font-bold px-3 sm:px-4 py-2 sm:py-2.5 rounded-xl text-xs sm:text-sm flex items-center justify-center gap-1.5 border border-blue-500/30 transition-all shadow-md">
-                                    <SiZoom size={16} /> Zoom
+                                <button onClick={() => handlePlayVideo(item, 'zoom')} title="Play via Zoom" className="flex-1 md:flex-none bg-[#2D8CFF] hover:bg-[#1E74E0] text-white font-black px-5 py-2.5 rounded-xl text-xs sm:text-sm flex items-center justify-center gap-2 transition-all shadow-md cursor-pointer hover:scale-105 active:scale-95">
+                                    <SiZoom size={17} /> Watch on Zoom
                                 </button>
                             )}
                             {!item.link && !item.youtubeLink && !item.vimeoLink && (
-                                <span className="text-white/60 text-xs italic px-2">No Video Available</span>
+                                <span className="text-[var(--sr-muted)] text-xs font-bold italic px-2">No Video Available</span>
                             )}
                         </div>
                     )}
@@ -346,7 +373,7 @@ export default function CourseView({ courseId, onBack }) {
                                     ? (item.fileName.startsWith('http') ? item.fileName : `${getBaseUrl()}/storage/documents/${item.fileName}`)
                                     : (item.link || '');
                                 if (!fileUrl) {
-                                    return <span className="text-white/60 text-xs italic px-2">No Document Available</span>;
+                                    return <span className="text-[var(--sr-muted)] text-xs font-bold italic px-2">No Document Available</span>;
                                 }
                                 return (
                                     <a 
@@ -354,9 +381,9 @@ export default function CourseView({ courseId, onBack }) {
                                         target="_blank" 
                                         rel="noreferrer" 
                                         download={item.fileName ? item.fileName : undefined} 
-                                        className="w-full md:w-max bg-white/10 hover:bg-white/20 text-white font-bold px-4 sm:px-6 py-2 sm:py-2.5 rounded-xl text-xs sm:text-sm flex items-center justify-center gap-2 border border-white/10 transition-all shadow-md active:scale-95"
+                                        className="w-full md:w-max bg-[#1DBDB3] hover:bg-[#0D9488] text-white font-black px-5 py-2.5 rounded-xl text-xs sm:text-sm flex items-center justify-center gap-2 transition-all shadow-md active:scale-95 cursor-pointer"
                                     >
-                                        <FileText size={15} className="text-yellow-400"/> Download / View PDF
+                                        <FileText size={16}/> Download / View PDF
                                     </a>
                                 );
                             })()}
@@ -366,13 +393,13 @@ export default function CourseView({ courseId, onBack }) {
                         <div className="flex flex-wrap gap-2 w-full md:w-auto">
                             <button 
                                 onClick={() => { setSelectedExamContent(item); setShowExamPortal(true); }}
-                                className={`w-full md:w-max font-bold px-4 sm:px-6 py-2 sm:py-2.5 rounded-xl text-xs sm:text-sm flex items-center justify-center gap-2 shadow-md transition-all active:scale-95 text-white ${
-                                    paperType === 'MCQ' ? 'bg-emerald-600 hover:bg-emerald-500 shadow-emerald-600/20' :
-                                    paperType === 'STRUCTURED' ? 'bg-purple-600 hover:bg-purple-500 shadow-purple-600/20' :
-                                    'bg-blue-600 hover:bg-blue-500 shadow-blue-600/20'
+                                className={`w-full md:w-max font-black px-5 py-2.5 rounded-xl text-xs sm:text-sm flex items-center justify-center gap-2 shadow-md transition-all active:scale-95 text-white cursor-pointer ${
+                                    paperType === 'MCQ' ? 'bg-emerald-600 hover:bg-emerald-500' :
+                                    paperType === 'STRUCTURED' ? 'bg-purple-600 hover:bg-purple-500' :
+                                    'bg-blue-600 hover:bg-blue-500'
                                 }`}
                             >
-                                <Trophy size={15} /> Start Test / View Rankings
+                                <Trophy size={16} /> Start Test / Rankings
                             </button>
                             {item.fileName && (
                                 <a 
@@ -380,9 +407,9 @@ export default function CourseView({ courseId, onBack }) {
                                     target="_blank" 
                                     rel="noreferrer" 
                                     download 
-                                    className="w-full md:w-max bg-white/10 hover:bg-white/20 text-white font-bold px-3 py-2 sm:py-2.5 rounded-xl text-xs sm:text-sm flex items-center justify-center gap-1.5 border border-white/10"
+                                    className="w-full md:w-max bg-[var(--sr-card-2,#f5f3ee)] hover:bg-[var(--sr-card)] text-[var(--sr-text)] font-black px-4 py-2.5 rounded-xl text-xs sm:text-sm flex items-center justify-center gap-1.5 border border-[var(--sr-card-border,rgba(0,0,0,0.08))]"
                                 >
-                                    <Download size={14} className="text-yellow-400"/> Question PDF
+                                    <Download size={15} className="text-[#F26B25]"/> Question PDF
                                 </a>
                             )}
                         </div>
@@ -698,39 +725,38 @@ export default function CourseView({ courseId, onBack }) {
                 </div>
             ) : (
                 /* 🔥 COURSE CONTENT LIST 🔥 */
-                <div className="animate-fade-in w-full h-full">
-                    <button onClick={onBack} className="mb-6 text-white/70 hover:text-red-400 bg-black/20 hover:bg-white/10 px-4 py-2 rounded-xl font-bold flex items-center border border-white/10 w-max transition-colors text-sm">
-                        <ArrowLeft size={16} className="mr-2" /> Back
+                <div className="animate-fade-in w-full h-full pb-10">
+                    <button onClick={onBack} className="mb-5 px-4 py-2.5 rounded-2xl bg-[var(--sr-card)] text-[var(--sr-text)] font-extrabold flex items-center gap-2 border border-[var(--sr-card-border,rgba(0,0,0,0.06))] shadow-sm hover:-translate-x-1 transition-transform text-xs sm:text-sm cursor-pointer">
+                        <ArrowLeft size={16} /> Back to Subjects
                     </button>
 
-                    <div className="glass-card p-6 md:p-8 rounded-[1.5rem] md:rounded-[2rem] mb-6 border border-white/10 flex flex-col md:flex-row md:items-center justify-between gap-4">
+                    <div className="bg-[var(--sr-card)] border border-[var(--sr-card-border,rgba(0,0,0,0.06))] p-6 sm:p-8 rounded-[28px] mb-6 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-5">
                         <div className="flex flex-col gap-2">
                             <div className="flex items-center gap-3 flex-wrap">
-                                <h2 className="text-2xl md:text-3xl font-black text-white break-words drop-shadow-md">
+                                <h2 className="text-2xl sm:text-3xl font-black text-[var(--sr-text)] tracking-tight">
                                     {data?.course?.name || 'Subject Content'}
                                 </h2>
-                                <span className={`text-xs font-black uppercase tracking-widest px-3 py-1 rounded-xl border shrink-0 ${
+                                <span className={`text-xs font-black uppercase tracking-wider px-3 py-1 rounded-xl border shrink-0 ${
                                     isPaperCourse
-                                        ? 'bg-amber-500/20 text-amber-300 border-amber-500/40 shadow-sm shadow-amber-500/20'
-                                        : 'bg-blue-500/20 text-blue-300 border-blue-500/40'
+                                        ? 'bg-[#1DBDB3]/15 text-[#0D9488] dark:text-[#1DBDB3] border-[#1DBDB3]/25'
+                                        : 'bg-[#F26B25]/15 text-[#F26B25] border-[#F26B25]/25'
                                 }`}>
                                     {isPaperCourse ? '📝 Paper Class' : '📘 Theory Class'}
                                 </span>
                                 {data?.course?.code && (
-                                    <span className="text-xs font-bold text-red-400 bg-red-500/10 px-3 py-1 rounded-xl border border-red-500/20 uppercase tracking-widest">
+                                    <span className="text-xs font-black text-[var(--sr-muted)] bg-[var(--sr-card-2,#f5f3ee)] px-3 py-1 rounded-xl border border-[var(--sr-card-border,rgba(0,0,0,0.06))] uppercase tracking-wider">
                                         {data.course.code}
                                     </span>
                                 )}
                             </div>
-                            {data?.course?.lecturerName && (
-                                <p className="text-xs md:text-sm text-slate-300 font-bold flex items-center gap-2">
-                                    <span className="text-slate-400 font-medium">Lecturer:</span>
-                                    <span className="text-white font-extrabold">👨‍🏫 {data.course.lecturerName}</span>
-                                </p>
-                            )}
+                            <div className="flex items-center gap-2 text-xs sm:text-sm font-bold text-[var(--sr-muted)] flex-wrap">
+                                <span>👨‍🏫 {data?.course?.lecturerName || 'Lecturer'}</span>
+                                {data?.course?.yearTitle && <span>· 🎓 {data.course.yearTitle}</span>}
+                                {data?.course?.intakeName && <span>· 🚀 {data.course.intakeName}</span>}
+                            </div>
                         </div>
                         {isPaperCourse && (
-                            <div className="flex items-center gap-2 px-4 py-2 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs font-bold w-max shadow-sm">
+                            <div className="flex items-center gap-2 px-4 py-2 rounded-2xl bg-[#1DBDB3]/15 border border-[#1DBDB3]/30 text-[#0D9488] dark:text-[#1DBDB3] text-xs font-extrabold w-max shadow-sm">
                                 <Trophy size={16} /> Paper Class Portal & Exams
                             </div>
                         )}
@@ -738,13 +764,13 @@ export default function CourseView({ courseId, onBack }) {
 
                     <div className="flex overflow-x-auto gap-2 mb-6 pb-2 custom-scrollbar scroll-smooth no-scrollbar">
                         {tabs.map(tab => (
-                            <button key={tab.id} onClick={() => setActiveTab(tab.id)} className={`flex items-center gap-2 px-5 py-3 rounded-xl font-bold text-xs md:text-sm whitespace-nowrap transition-all border ${activeTab === tab.id ? 'bg-red-600 border-red-500 text-white shadow-lg' : 'bg-black/20 border-white/10 text-white/80 hover:bg-white/10 hover:text-white'}`}>
-                                <tab.icon size={16} className={activeTab === tab.id ? 'text-white' : 'text-white/80'}/> {tab.name} 
+                            <button key={tab.id} onClick={() => setActiveTab(tab.id)} className={`flex items-center gap-2 px-5 py-2.5 rounded-2xl font-black text-xs sm:text-sm whitespace-nowrap transition-all border cursor-pointer ${activeTab === tab.id ? 'bg-[#F26B25] border-[#F26B25] text-white shadow-md' : 'bg-[var(--sr-card)] border-[var(--sr-card-border,rgba(0,0,0,0.06))] text-[var(--sr-muted)] hover:text-[var(--sr-text)]'}`}>
+                                <tab.icon size={16} className={activeTab === tab.id ? 'text-white' : 'text-[var(--sr-muted)]'}/> {tab.name} 
                             </button>
                         ))}
                     </div>
 
-                    <div className="glass-card p-4 md:p-8 rounded-[1.5rem] md:rounded-[2rem] min-h-[400px] border border-white/10">
+                    <div className="min-h-[300px]">
                         {fetchError ? (
                             <div className="text-center py-20 px-4">
                                 <p className="text-red-400 font-bold mb-4">{fetchError}</p>

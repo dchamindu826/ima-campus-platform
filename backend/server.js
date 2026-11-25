@@ -289,6 +289,7 @@ server.listen(PORT, () => {
 // හැමදාම පාන්දර 12:00 ට Auto Assign එකට අදාලව දීපු ගාන (assigned count) 0 කරනවා
 const cron = require('node-cron');
 require('./services/liveClassCronService');
+require('./services/postPayExpiryCron');
 const { PrismaClient } = require('@prisma/client');
 const prismaTaskGen = new PrismaClient();
 const { generateYoutubeCookies } = require('./utils/youtubeCookieManager');

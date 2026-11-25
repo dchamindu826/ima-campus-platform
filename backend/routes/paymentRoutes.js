@@ -17,6 +17,11 @@ router.post('/action/installment', paymentController.approveInstallment);
 // Grant Temporary Access (Post Pay)
 router.post('/post-pay', paymentController.grantPostPay);
 
+// New Payment Review screen: institute payments + adjust (reason required)
+const paymentReviewController = require('../controllers/paymentReviewController');
+router.post('/institute', verifyToken.requireStaff, paymentReviewController.instituteApprove);
+router.post('/adjust', verifyToken.requireStaff, paymentReviewController.adjustPayment);
+
 // Get all courses (subjects) for selection
 router.get('/courses', paymentController.getAllCourses);
 

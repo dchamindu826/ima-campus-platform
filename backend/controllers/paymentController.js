@@ -541,7 +541,7 @@ exports.getPayments = async (req, res) => {
             getPhoneLeadMap(),
             prisma.payment.findMany({
                 where: whereClause,
-                include: { student: true, business: true, batch: true, group: true },
+                include: { student: true, business: true, batch: true, group: true, actionedUser: { select: { firstName: true, lastName: true } } },
                 orderBy: { created_at: 'desc' }
             })
         ]);
@@ -556,6 +556,40 @@ exports.getPayments = async (req, res) => {
         const allCourses = await prisma.course.findMany({ select: { id: true, name: true, price: true, code: true, isDiscountExcluded: true, courseType: true, groupId: true } });
         const courseMap = {};
         allCourses.forEach(c => courseMap[c.id] = c);
+
+        // Also load AcademicSubject and AcademicIntake for ERP Academic Portal enrollments
+        let academicSubjects = [];
+        let academicIntakes = [];
+        try {
+            academicSubjects = await prisma.$queryRawUnsafe('SELECT id, intakeId, name, code, type, paymentGroupConfig FROM AcademicSubject');
+            academicIntakes = await prisma.$queryRawUnsafe('SELECT id, name, bundleOffer, bundleDetails, installmentPlan, installmentDetails, paymentGroups FROM AcademicIntake');
+        } catch (e) {
+            console.warn('Academic tables query error:', e.message);
+        }
+
+        const academicSubjectMap = {};
+        academicSubjects.forEach(s => {
+            let pgConfig = {};
+            try { pgConfig = typeof s.paymentGroupConfig === 'string' ? JSON.parse(s.paymentGroupConfig) : (s.paymentGroupConfig || {}); } catch (err) {}
+            academicSubjectMap[s.id] = {
+                id: s.id,
+                name: s.name,
+                code: s.code || 'ERP',
+                isDiscountExcluded: false,
+                courseType: s.type === 'paper' ? 2 : 1,
+                intakeId: s.intakeId,
+                paymentGroupConfig: pgConfig,
+                price: 0
+            };
+            if (!courseMap[s.id]) {
+                courseMap[s.id] = academicSubjectMap[s.id];
+            }
+        });
+
+        const academicIntakeMap = {};
+        academicIntakes.forEach(i => {
+            academicIntakeMap[i.id] = i;
+        });
 
         const allInstallments = await prisma.installment.findMany();
         const today = new Date();
@@ -596,6 +630,16 @@ exports.getPayments = async (req, res) => {
 
             let systemTotal = 0; let parsedSubjects = []; let totalPhases = 1;
 
+            // Check if payment was created via ERP Academic Student Portal
+            const erpMatch = p.remark && p.remark.match(/\[ERP_INTAKE:\s*intakeId=(\d+)\s*\((.*?)\)(?:,\s*year=(.*?))?,\s*group=([^\s()]+)\s*\((.*?)\)\]/);
+            let erpIntake = null;
+            let erpRawGroupId = null;
+            if (erpMatch) {
+                const intakeId = parseInt(erpMatch[1], 10);
+                erpRawGroupId = erpMatch[4]?.trim();
+                erpIntake = academicIntakeMap[intakeId] || null;
+            }
+
             if (p.subjects) {
                 try {
                     const subIds = JSON.parse(p.subjects).map(id => parseInt(id));
@@ -608,6 +652,25 @@ exports.getPayments = async (req, res) => {
                                 customPricesMap = JSON.parse(match[1]);
                             }
                         } catch (e) { }
+                    }
+
+                    // Check if ERP Academic Intake bundle offer applies
+                    let erpBundlePrice = null;
+                    if (erpIntake) {
+                        try {
+                            const bundle = typeof erpIntake.bundleDetails === 'string' ? JSON.parse(erpIntake.bundleDetails) : erpIntake.bundleDetails;
+                            if (bundle && bundle.enabled && Array.isArray(bundle.rules)) {
+                                const excluded = (bundle.excludedSubjectIds || []).map(Number);
+                                const eligibleCount = subIds.filter(id => !excluded.includes(id)).length;
+                                const sortedRules = [...bundle.rules].sort((a, b) => b.minSubjects - a.minSubjects);
+                                for (const rule of sortedRules) {
+                                    if (eligibleCount >= rule.minSubjects) {
+                                        erpBundlePrice = parseFloat(rule.price);
+                                        break;
+                                    }
+                                }
+                            }
+                        } catch (e) {}
                     }
 
                     // Get group discount rules if any
@@ -638,7 +701,34 @@ exports.getPayments = async (req, res) => {
                         } catch (e) {}
                     }
 
-                    if (activeGroupDiscount && activeGroupDiscount.packagePrice !== null && activeGroupDiscount.packagePrice !== undefined) {
+                    if (erpBundlePrice !== null) {
+                        systemTotal = erpBundlePrice;
+                        const perSub = Math.round(erpBundlePrice / subIds.length);
+                        parsedSubjects = subIds.map((id, idx) => {
+                            const c = courseMap[id] || academicSubjectMap[id];
+                            const price = idx === subIds.length - 1 ? (erpBundlePrice - perSub * (subIds.length - 1)) : perSub;
+                            if (c) return { ...c, price };
+                            return { id, name: `Subject ${id}`, price, code: 'ERP' };
+                        });
+                    } else if (erpRawGroupId && subIds.some(id => academicSubjectMap[id])) {
+                        parsedSubjects = subIds.map(id => {
+                            const acad = academicSubjectMap[id];
+                            const classic = courseMap[id];
+                            const strId = String(id);
+                            let price = 0;
+                            if (customPricesMap[strId] !== undefined) {
+                                price = parseFloat(customPricesMap[strId]);
+                            } else if (acad && acad.paymentGroupConfig?.[erpRawGroupId]?.amount) {
+                                price = parseFloat(acad.paymentGroupConfig[erpRawGroupId].amount);
+                            } else if (classic) {
+                                price = parseFloat(classic.price || 0);
+                            }
+                            systemTotal += price;
+                            const item = acad || classic;
+                            if (item) return { ...item, price };
+                            return { id, name: `Subject ${id}`, price, code: 'ERP' };
+                        });
+                    } else if (activeGroupDiscount && activeGroupDiscount.packagePrice !== null && activeGroupDiscount.packagePrice !== undefined) {
                         let packagePriceAdded = false;
                         parsedSubjects = subIds.map(id => {
                             const course = courseMap[id];
@@ -734,6 +824,20 @@ exports.getPayments = async (req, res) => {
 
             const leadDetails = resolveLeadDetails(p, phoneLeadMap);
 
+            let displayBatchName = p.batch?.name || 'N/A';
+            let displayGroupName = p.group?.name || 'Unknown';
+            if (erpMatch) {
+                const intakeName = erpMatch[2]?.trim();
+                const yearTitle = erpMatch[3]?.trim();
+                const groupTitle = erpMatch[5]?.trim();
+                if (displayBatchName === 'N/A' && intakeName) {
+                    displayBatchName = yearTitle ? `${intakeName} (${yearTitle})` : intakeName;
+                }
+                if (displayGroupName === 'Unknown' && groupTitle) {
+                    displayGroupName = groupTitle;
+                }
+            }
+
             return {
                 id: p.id,
                 studentId: p.studentId,
@@ -741,8 +845,9 @@ exports.getPayments = async (req, res) => {
                 phone: p.student?.phone || p.student?.whatsapp || 'N/A',
                 studentNo: p.student?.id ? `STU-${p.student.id}` : 'STU-000',
                 businessId: p.businessId, batchId: p.batchId, groupId: p.groupId,
-                business: p.business?.name || 'N/A', batch: p.batch?.name || 'N/A',
-                groupName: p.group?.name || 'Unknown',
+                business: p.business?.name || 'N/A',
+                batch: displayBatchName,
+                groupName: displayGroupName,
                 classType: resolvedClassType,
                 classTypeName: classTypeName,
                 amount: p.amount || 0,
@@ -755,6 +860,11 @@ exports.getPayments = async (req, res) => {
                 method: p.method || 'Slip',
                 status: currentStatus,
                 date: p.created_at ? new Date(p.created_at).toISOString().split('T')[0] : '-',
+                createdAt: p.created_at || null,
+                updatedAt: p.updatedAt || null,
+                isInstitute: p.remark ? p.remark.includes('[Institute Payment]') : false,
+                isAdjusted: p.remark ? p.remark.includes('[ADJUSTED]') : false,
+                actionedByName: p.actionedUser ? `${p.actionedUser.firstName || ''} ${p.actionedUser.lastName || ''}`.trim() : null,
                 dueDate: p.due_date ? new Date(p.due_date).toISOString().split('T')[0] : null,
                 installmentNo: p.installment_no || 1,
                 totalPhases: totalPhases,
@@ -781,7 +891,7 @@ exports.getPayments = async (req, res) => {
 // 2. Action for Standard Payments (Approve/Reject/Trash/SendToDelivery)
 exports.paymentAction = async (req, res) => {
     try {
-        const { paymentId, action, customAmount, remark, isSelfPicked, actualAmountPaid } = req.body;
+        const { paymentId, action, customAmount, remark, isSelfPicked, actualAmountPaid, skipDelivery } = req.body;
         const adminId = req.user?.userId || req.user?.id;
         let updateData = {};
         if (adminId) {
@@ -906,7 +1016,7 @@ exports.paymentAction = async (req, res) => {
         }
 
         // 🔥 Auto Delivery ONLY for normal Approve (Not Free Card/Discount)
-        if (action === 'Approve') {
+        if (action === 'Approve' && !skipDelivery) {
             if (updatedPayment.subjects) {
                 try {
                     await createAutoDeliveryForPayment(updatedPayment, isSelfPicked);
@@ -1008,7 +1118,7 @@ exports.createNextInstallmentPhase = createNextInstallmentPhase;
 
 exports.approveInstallment = async (req, res) => {
     try {
-        const { paymentId, actualAmountPaid, remark, isSelfPicked, nextDueDate } = req.body;
+        const { paymentId, actualAmountPaid, remark, isSelfPicked, nextDueDate, skipDelivery } = req.body;
         const adminId = req.user?.userId || req.user?.id;
 
         const payRecord = await prisma.payment.findUnique({ where: { id: parseInt(paymentId) } });
@@ -1069,7 +1179,7 @@ exports.approveInstallment = async (req, res) => {
         await syncLeadEnrollment(updatedPayment.studentId, updatedPayment.payment_type, updatedPayment);
 
         // 🔥 Auto Delivery Logic (Scoped deduplication check)
-        if (updatedPayment.subjects) {
+        if (updatedPayment.subjects && !skipDelivery) {
             try {
                 await createAutoDeliveryForPayment(updatedPayment, isSelfPicked);
             } catch (e) {
@@ -1090,20 +1200,34 @@ exports.approveInstallment = async (req, res) => {
     }
 };
 
-// 4. Grant Post Pay (Temporary Access) - Auto generates 7 days
+// 4. Grant Post Pay (Temporary Access) - 5 days. When it runs out the payment goes back to Pending
+//    (see services/postPayExpiryCron.js and the check in getPayments).
+const POST_PAY_DAYS = 5;
+exports.POST_PAY_DAYS = POST_PAY_DAYS;
 exports.grantPostPay = async (req, res) => {
     try {
-        const { paymentId } = req.body;
+        const { paymentId, remark } = req.body;
+        const adminId = req.user?.userId || req.user?.id;
 
-        let validDate = new Date();
-        validDate.setDate(validDate.getDate() + 7); // Exactly 7 days
+        const payRecord = await prisma.payment.findUnique({ where: { id: parseInt(paymentId) } });
+        if (!payRecord) return res.status(404).json({ error: "Payment not found" });
 
+        const validDate = new Date();
+        validDate.setDate(validDate.getDate() + POST_PAY_DAYS);
+
+        const note = `[POST PAY]: ${POST_PAY_DAYS} days temporary access until ${validDate.toISOString().slice(0, 16).replace('T', ' ')} UTC${remark ? ` — ${remark}` : ''}`;
         await prisma.payment.update({
             where: { id: parseInt(paymentId) },
-            data: { status: 4, post_pay_days: 7, valid_until: validDate }
+            data: {
+                status: 4,
+                post_pay_days: POST_PAY_DAYS,
+                valid_until: validDate,
+                ...(adminId ? { actionedById: parseInt(adminId) } : {}),
+                remark: payRecord.remark ? `${payRecord.remark}\n\n${note}` : note,
+            }
         });
 
-        res.status(200).json({ message: `Access granted for 7 days` });
+        res.status(200).json({ message: `Access granted for ${POST_PAY_DAYS} days`, validUntil: validDate });
     } catch (error) {
         res.status(500).json({ error: "Failed to grant access" });
     }
@@ -1115,7 +1239,23 @@ exports.getAllCourses = async (req, res) => {
         const courses = await prisma.course.findMany({
             orderBy: { name: 'asc' }
         });
-        res.status(200).json(safeJson(courses));
+        let academicSubjects = [];
+        try {
+            academicSubjects = await prisma.$queryRawUnsafe('SELECT id, intakeId, name, code, type FROM AcademicSubject ORDER BY name ASC');
+        } catch (e) {}
+
+        const all = [
+            ...courses,
+            ...academicSubjects.map(s => ({
+                id: s.id,
+                name: s.name,
+                code: s.code || 'ERP',
+                courseType: s.type === 'paper' ? 2 : 1,
+                price: 0,
+                isAcademicSubject: true
+            }))
+        ];
+        res.status(200).json(safeJson(all));
     } catch (e) {
         res.status(500).json([]);
     }

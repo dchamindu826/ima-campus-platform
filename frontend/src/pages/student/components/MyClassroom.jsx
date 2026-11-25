@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import axios from '../../../api/axios';
-import { Loader2, BookOpen, Layers, ArrowLeft, ChevronRight, PlayCircle, Radio, Video, CalendarClock, FileText } from 'lucide-react';
+import { Loader2, BookOpen, ArrowLeft, ChevronRight, PlayCircle, Radio, Video, CalendarClock, FileText, CheckCircle2, Sparkles, GraduationCap, VideoOff, Layers } from 'lucide-react';
 import { PageHead, Pill, Empty } from './sunrise/ui';
 import { useLiveClasses, joinLiveClass, liveTimeLabel } from './sunrise/useLiveClasses';
 import toast from 'react-hot-toast';
@@ -10,405 +10,382 @@ import CourseView from './CourseView';
 export default function MyClassroom() {
     const [businesses, setBusinesses] = useState([]);
     const [loading, setLoading] = useState(true);
-
-    const [selectionLevel, setSelectionLevel] = useState(0);
-    const [selectedBusiness, setSelectedBusiness] = useState(null);
-    const [selectedStream, setSelectedStream] = useState(null);
     const [selectedBatch, setSelectedBatch] = useState(null);
-
+    const [selectedBusiness, setSelectedBusiness] = useState(null);
     const [openedCourseId, setOpenedCourseId] = useState(null);
-    const [activeStream, setActiveStream] = useState('All');
     const [classTypeFilter, setClassTypeFilter] = useState('All'); // 'All', 'Theory', 'Paper'
+    const navigate = useNavigate();
 
     const backendBaseUrl = axios.defaults.baseURL ? axios.defaults.baseURL.replace('/api', '') : 'https://sm48pro.lk';
 
     useEffect(() => {
         axios.get('/student/classroom')
-            .then(res => setBusinesses(res.data?.businesses || []))
-            .catch(() => toast.error("Failed to load data."))
+            .then(res => {
+                const bList = res.data?.businesses || [];
+                setBusinesses(bList);
+                
+                // Collect all batches across businesses
+                const allBatches = [];
+                bList.forEach(biz => {
+                    (biz.batches || []).forEach(batch => {
+                        allBatches.push({
+                            ...batch,
+                            businessId: biz.id,
+                            businessName: biz.name,
+                            businessLogo: biz.logo
+                        });
+                    });
+                });
+
+                if (allBatches.length > 0) {
+                    setSelectedBatch(allBatches[0]);
+                    const matchedBiz = bList.find(b => b.id === allBatches[0].businessId) || bList[0];
+                    setSelectedBusiness(matchedBiz);
+                }
+            })
+            .catch(() => toast.error("Failed to load classroom data."))
             .finally(() => setLoading(false));
     }, []);
 
-    const getImageUrl = (imageName) => imageName && imageName !== 'null' && imageName !== 'default.png'
-        ? `${backendBaseUrl}/storage/icons/${imageName}`
-        : '/logo.png';
+    const allBatches = businesses.flatMap(biz =>
+        (biz.batches || []).map(b => ({
+            ...b,
+            businessId: biz.id,
+            businessName: biz.name,
+            businessLogo: biz.logo
+        }))
+    );
 
-    const handleBusinessSelect = (biz) => {
-        setSelectedBusiness(biz);
-
-        const streams = getEnrolledStreams(biz);
-
-        if (biz.batches && biz.batches.length === 1) {
-            setSelectedBatch(biz.batches[0]);
-
-            if (streams.length === 1) {
-                setSelectedStream(streams[0]);
-                setSelectionLevel(3);
-            } else {
-                setSelectionLevel(1);
-            }
-        } else if (biz.batches && biz.batches.length > 1) {
-            if (streams.length === 1) {
-                setSelectedStream(streams[0]);
-                setSelectionLevel(2); // Skip stream selection
-            } else {
-                setSelectionLevel(1);
-            }
-        } else {
-            toast.error("No batches found for this business.");
-        }
+    const handleBatchSwitch = (batch) => {
+        setSelectedBatch(batch);
+        const biz = businesses.find(b => b.id === batch.businessId);
+        if (biz) setSelectedBusiness(biz);
+        setOpenedCourseId(null);
     };
 
-    const getEnrolledStreams = (business) => {
-        if (!business) return [];
-        const streams = new Set();
-        let hasCommon = false;
-        business.batches?.forEach(b => {
-            b.groups?.forEach(g => {
-                g.courses?.forEach(c => {
-                    if (c.stream) streams.add(c.stream);
-                    else hasCommon = true;
-                });
-            });
-        });
-        const arr = Array.from(streams);
-        if (hasCommon) arr.push("Common Subjects");
-        return arr;
-    };
-
-    const getFilteredBatches = () => {
-        if (!selectedBusiness || !selectedStream) return [];
-        return selectedBusiness.batches.filter(b => {
-            return b.groups.some(g =>
-                g.courses.some(c =>
-                    (c.stream === selectedStream) || (!c.stream && selectedStream === "Common Subjects")
-                )
-            );
-        });
-    };
-
-    const handleBack = () => {
-        if (openedCourseId) {
-            setOpenedCourseId(null);
-            return;
-        }
-        if (selectionLevel > 0) {
-            if (selectionLevel === 1) {
-                setSelectionLevel(0);
-                setSelectedBusiness(null);
-            } else if (selectionLevel === 2) {
-                const streams = getEnrolledStreams(selectedBusiness);
-                if (streams.length === 1) {
-                    setSelectionLevel(0);
-                    setSelectedBusiness(null);
-                    setSelectedStream(null);
-                } else {
-                    setSelectionLevel(1);
-                    setSelectedStream(null);
-                }
-                setSelectedBatch(null);
-                setActiveStream('All');
-                setClassTypeFilter('All');
-            } else if (selectionLevel === 3) {
-                if (selectedBusiness?.batches?.length === 1) {
-                    const streams = getEnrolledStreams(selectedBusiness);
-                    if (streams.length === 1) {
-                        setSelectionLevel(0);
-                        setSelectedBusiness(null);
-                        setSelectedBatch(null);
-                        setSelectedStream(null);
-                    } else {
-                        setSelectionLevel(1);
-                        setSelectedBatch(null);
-                        setSelectedStream(null);
-                        setActiveStream('All');
-                    }
-                } else {
-                    setSelectionLevel(2);
-                    setSelectedBatch(null);
-                    setActiveStream('All');
-                }
-                setClassTypeFilter('All');
-            }
-        }
-    };
-
-    const renderGroupedCourses = () => {
-        if (!selectedBatch || !selectedBatch.groups) {
-            return (
-                <div className="sr-card"><Empty icon={BookOpen} title="No subjects found for this batch" /></div>
-            );
-        }
-
-        // 🔥 Separate Full Payment IDs for Theory and Paper to prevent cross-filtering
-        const fullPaymentTheoryIds = new Set();
-        const fullPaymentPaperIds = new Set();
-        selectedBatch.groups.forEach(group => {
-            const gClassType = parseInt(group.classType || 1, 10);
-            if (group.type !== 1) {
-                group.courses?.forEach(c => {
-                    const cType = parseInt(c.courseType || gClassType || 1, 10);
-                    if (cType === 2) fullPaymentPaperIds.add(c.id);
-                    else fullPaymentTheoryIds.add(c.id);
-                });
-            }
-        });
-
-        // Calculate count of Theory vs Paper courses across batch groups
-        let totalTheoryCourses = 0;
-        let totalPaperCourses = 0;
-        const countedTheoryIds = new Set();
-        const countedPaperIds = new Set();
-
-        selectedBatch.groups.forEach(group => {
-            const gClassType = parseInt(group.classType || 1, 10);
-            let cList = group.courses || [];
-            if (group.type === 1) {
-                const excludeSet = gClassType === 2 ? fullPaymentPaperIds : fullPaymentTheoryIds;
-                cList = cList.filter(c => !excludeSet.has(c.id));
-            }
-            cList.forEach(c => {
-                const cType = parseInt(c.courseType || gClassType || 1, 10);
-                if (cType === 2) {
-                    if (!countedPaperIds.has(c.id)) {
-                        countedPaperIds.add(c.id);
-                        totalPaperCourses++;
-                    }
-                } else {
-                    if (!countedTheoryIds.has(c.id)) {
-                        countedTheoryIds.add(c.id);
-                        totalTheoryCourses++;
-                    }
-                }
-            });
-        });
-
-        let hasAnyCourse = false;
-
-        const content = selectedBatch.groups.flatMap((group, gIdx) => {
-            const isPaperGroup = parseInt(group.classType || 1, 10) === 2;
-
-            // Class Type filter check
-            if (classTypeFilter === 'Theory' && isPaperGroup) return [];
-            if (classTypeFilter === 'Paper' && !isPaperGroup) return [];
-
-            let coursesForGroup = group.courses || [];
-
-            // 🔥 FIX: Deduplicate courses by name and courseType in case of duplicate database records
-            const seenCourses = new Map();
-            coursesForGroup.forEach(c => {
-                const key = `${(c.name || '').trim().toLowerCase()}_${c.courseType || group.classType || 1}`;
-                if (!seenCourses.has(key)) {
-                    seenCourses.set(key, c);
-                }
-            });
-            coursesForGroup = Array.from(seenCourses.values());
-
-            // 🔥 FIX: Remove subjects from monthly group if already in corresponding full payment
-            if (group.type === 1) {
-                const excludeSet = isPaperGroup ? fullPaymentPaperIds : fullPaymentTheoryIds;
-                coursesForGroup = coursesForGroup.filter(c => !excludeSet.has(c.id));
-            }
-
-            // Filter by selected stream
-            if (activeStream !== 'All') {
-                coursesForGroup = coursesForGroup.filter(c => (c.stream === activeStream) || (!c.stream && activeStream === "Common Subjects"));
-            }
-
-            // Filter courses by classTypeFilter as well
-            if (classTypeFilter === 'Theory') {
-                coursesForGroup = coursesForGroup.filter(c => parseInt(c.courseType || group.classType || 1, 10) !== 2);
-            } else if (classTypeFilter === 'Paper') {
-                coursesForGroup = coursesForGroup.filter(c => parseInt(c.courseType || group.classType || 1, 10) === 2);
-            }
-
-            if (coursesForGroup.length === 0) return [];
-            hasAnyCourse = true;
-
-            // Group courses by their individual payment type
-            const coursesByPaymentType = {
-                1: coursesForGroup.filter(c => c.studentPaymentType === 1 || c.studentPaymentType === undefined),
-                2: coursesForGroup.filter(c => c.studentPaymentType === 2),
-                3: coursesForGroup.filter(c => c.studentPaymentType === 3)
-            };
-
-            const groupBlocks = [];
-
-            Object.entries(coursesByPaymentType).forEach(([type, courses]) => {
-                if (courses.length === 0) return;
-
-                const isMonthly = parseInt(type) === 1;
-                const isInstallment = parseInt(type) === 2;
-                const classLabel = isPaperGroup ? "Paper Class" : "Theory Class";
-                const groupTitle = isMonthly
-                    ? group.name.toLowerCase().includes("monthly payment") ? `${classLabel} - ${group.name}` : `${classLabel} - Monthly Payment (${group.name})`
-                    : isInstallment
-                        ? `${classLabel} - Installment Payment`
-                        : `${classLabel} - Full Payment`;
-
-                groupBlocks.push(
-                    <section key={`${gIdx}-${type}`} className="sr-card p-5 sm:p-6">
-                        <div className="flex flex-col sm:flex-row sm:items-center justify-between mb-4 gap-2">
-                            <h4 className="m-0 flex items-center gap-2.5 text-[17px] font-extrabold text-[var(--sr-text)]">
-                                <span className={`w-9 h-9 rounded-xl flex items-center justify-center ${isPaperGroup ? 'bg-[var(--sr-orange-soft)] text-[var(--sr-orange-ink)]' : 'bg-[var(--sr-teal-soft)] text-[var(--sr-teal-ink)]'}`}>
-                                    {isPaperGroup ? <FileText size={17} /> : <BookOpen size={17} />}
-                                </span>
-                                {isPaperGroup ? 'Paper class subjects' : 'Theory class subjects'}
-                            </h4>
-                            <Pill tone={isPaperGroup ? 'orange' : isMonthly ? 'teal' : 'navy'} className="max-w-full truncate" title={groupTitle}>{groupTitle}</Pill>
-                        </div>
-
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                            {courses.map((course, ci) => {
-                                const isPaperCourse = parseInt(course.courseType || group.classType || 1, 10) === 2;
-                                return (
-                                    <button
-                                        type="button"
-                                        key={course.id}
-                                        onClick={() => setOpenedCourseId(course.id)}
-                                        className="text-left rounded-[22px] bg-[var(--sr-card-2)] p-4 sm:p-5 flex items-center gap-4 group cursor-pointer transition-all hover:-translate-y-0.5 hover:shadow-[var(--sr-shadow)]"
-                                    >
-                                        <span className={`w-14 h-14 rounded-2xl flex items-center justify-center text-[13px] font-extrabold shrink-0 ${isPaperCourse ? 'bg-[#F26B25] text-white' : ['bg-[#1DBDB3] text-[#0B1226]', 'bg-[#0B1226] text-white dark:bg-[#24324F]'][ci % 2]}`}>
-                                            {(course.code || course.name || 'S').slice(0, 3).toUpperCase()}
-                                        </span>
-                                        <span className="min-w-0 flex-1">
-                                            <span className="block text-[17px] font-extrabold text-[var(--sr-text)] truncate">{course.name}</span>
-                                            <span className="block text-[12.5px] font-semibold text-[var(--sr-muted)] mt-0.5">{isPaperCourse ? 'Papers & marking' : 'Lessons, recordings & tutes'}</span>
-                                        </span>
-                                        <span className="w-11 h-11 rounded-2xl bg-[var(--sr-card)] text-[var(--sr-orange)] flex items-center justify-center shrink-0 group-hover:bg-[var(--sr-orange)] group-hover:text-white transition-colors">
-                                            <PlayCircle size={22} />
-                                        </span>
-                                    </button>
-                                );
-                            })}
-                        </div>
-                    </section>
-                );
-            });
-
-            return groupBlocks;
-        });
-
-        const chip = (active) => `h-10 px-4 rounded-xl text-[13px] font-extrabold transition-colors cursor-pointer ${active ? 'bg-[var(--sr-orange)] text-white' : 'text-[var(--sr-muted)] hover:text-[var(--sr-text)]'}`;
-
+    if (loading) {
         return (
-            <div className="space-y-5">
-                {(totalTheoryCourses > 0 && totalPaperCourses > 0) && (
-                    <div className="flex flex-wrap gap-1.5 p-1.5 rounded-2xl bg-[var(--sr-card)] w-fit shadow-[var(--sr-shadow)]">
-                        <button type="button" onClick={() => setClassTypeFilter('All')} className={chip(classTypeFilter === 'All')}>All ({totalTheoryCourses + totalPaperCourses})</button>
-                        <button type="button" onClick={() => setClassTypeFilter('Theory')} className={chip(classTypeFilter === 'Theory')}>📘 Theory ({totalTheoryCourses})</button>
-                        <button type="button" onClick={() => setClassTypeFilter('Paper')} className={chip(classTypeFilter === 'Paper')}>📝 Paper class ({totalPaperCourses})</button>
-                    </div>
-                )}
-
-                {!hasAnyCourse ? (
-                    <div className="sr-card"><Empty icon={BookOpen} title={`No ${classTypeFilter !== 'All' ? classTypeFilter.toLowerCase() + ' ' : ''}subjects for this selection`} /></div>
-                ) : content}
+            <div className="sr-page flex flex-col items-center justify-center py-28 gap-4">
+                <Loader2 className="animate-spin text-[#F26B25]" size={44} />
+                <p className="text-[14px] font-bold text-[var(--sr-muted)]">Loading your classroom subjects...</p>
             </div>
         );
-    };
-
-    if (loading) return <div className="flex justify-center py-20"><Loader2 className="animate-spin text-[#F26B25]" size={40} /></div>;
-
-    if (openedCourseId) {
-        return <CourseView courseId={openedCourseId} onBack={handleBack} />;
     }
 
-    const bigTile = 'text-left rounded-[28px] p-6 flex items-center gap-5 cursor-pointer transition-all hover:-translate-y-1 min-h-[150px]';
+    if (openedCourseId) {
+        return <CourseView courseId={openedCourseId} onBack={() => setOpenedCourseId(null)} />;
+    }
+
+    // Extract courses for the selected batch
+    let batchCourses = [];
+    if (selectedBatch && selectedBatch.groups) {
+        const seen = new Map();
+        selectedBatch.groups.forEach(group => {
+            const gClassType = parseInt(group.classType || 1, 10);
+            (group.courses || []).forEach(c => {
+                const cType = parseInt(c.courseType || gClassType || 1, 10);
+                const key = `${c.id || c.name}`;
+                if (!seen.has(key)) {
+                    seen.set(key, {
+                        ...c,
+                        courseType: cType,
+                        groupName: group.name,
+                        studentPaymentType: c.studentPaymentType || group.type || 3
+                    });
+                }
+            });
+        });
+        batchCourses = Array.from(seen.values());
+    }
+
+    // Apply filters
+    const filteredCourses = batchCourses.filter(c => {
+        if (classTypeFilter === 'Theory' && c.courseType === 2) return false;
+        if (classTypeFilter === 'Paper' && c.courseType !== 2) return false;
+        return true;
+    });
+
+    const theoryCount = batchCourses.filter(c => c.courseType !== 2).length;
+    const paperCount = batchCourses.filter(c => c.courseType === 2).length;
+
+    // Color themes for subject cards
+    const cardThemes = [
+        {
+            gradient: 'from-[#F26B25] to-[#D9521A]',
+            accent: '#F26B25',
+            badgeBg: 'bg-[#F26B25]/10 text-[#F26B25] border-[#F26B25]/25',
+            glow: 'rgba(242,107,37,0.18)',
+            iconBg: 'bg-[#F26B25]',
+            btnBg: 'bg-[#F26B25] hover:bg-[#D9521A]'
+        },
+        {
+            gradient: 'from-[#1DBDB3] to-[#0D9488]',
+            accent: '#1DBDB3',
+            badgeBg: 'bg-[#1DBDB3]/10 text-[#0D9488] dark:text-[#1DBDB3] border-[#1DBDB3]/25',
+            glow: 'rgba(29,189,179,0.18)',
+            iconBg: 'bg-[#1DBDB3]',
+            btnBg: 'bg-[#1DBDB3] hover:bg-[#0D9488]'
+        },
+        {
+            gradient: 'from-[#0B1226] to-[#24324F]',
+            accent: '#0B1226',
+            badgeBg: 'bg-[#0B1226]/10 text-[#0B1226] dark:bg-white/10 dark:text-white border-white/20',
+            glow: 'rgba(11,18,38,0.18)',
+            iconBg: 'bg-[#0B1226] dark:bg-[#24324F]',
+            btnBg: 'bg-[#0B1226] hover:bg-[#1A2547] dark:bg-white dark:text-[#0B1226] dark:hover:bg-slate-100'
+        }
+    ];
 
     return (
-        <div className="sr-page dark-preserve w-full pb-10">
-            <PageHead eyebrow="Learning" title="My classroom" subtitle="Your subjects, live classes, recordings and papers." />
-
-            <LiveStrip />
-
-            {selectionLevel > 0 && (
-                <div className="mb-5 flex flex-wrap items-center gap-3">
-                    <button type="button" onClick={handleBack} className="h-11 px-4 rounded-2xl bg-[var(--sr-card)] text-[var(--sr-text)] text-[13.5px] font-extrabold flex items-center gap-2 shadow-[var(--sr-shadow)] cursor-pointer hover:-translate-x-0.5 transition-transform">
-                        <ArrowLeft size={17} /> Back
-                    </button>
-                    <div className="flex items-center flex-wrap gap-1.5 text-[13px] font-bold text-[var(--sr-muted)]">
-                        <span className="text-[var(--sr-text)]">{selectedBusiness?.name}</span>
-                        {selectionLevel >= 2 && <><ChevronRight size={14} /> <span className="text-[var(--sr-text)]">{selectedStream}</span></>}
-                        {selectionLevel >= 3 && <><ChevronRight size={14} /> <span className="text-[var(--sr-orange)]">{selectedBatch?.name}</span></>}
+        <div className="sr-page dark-preserve w-full pb-14 animate-fade-in">
+            {/* Header */}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+                <div>
+                    <div className="text-[12px] font-black uppercase tracking-[0.15em] text-[#F26B25]">
+                        Academic Portal
                     </div>
+                    <h1 className="text-2xl sm:text-3xl md:text-4xl font-black text-[var(--sr-text)] tracking-tight mt-1">
+                        My Classroom
+                    </h1>
+                    <p className="text-[13.5px] font-semibold text-[var(--sr-muted)] mt-1">
+                        Access video lessons, Zoom recordings, and materials for your enrolled subjects.
+                    </p>
                 </div>
-            )}
 
-            {selectionLevel === 0 && (
-                businesses.length === 0 ? (
-                    <div className="sr-card"><Empty icon={BookOpen} title="You're not enrolled yet" text="Enroll in a course from Explore courses and it will appear here." /></div>
-                ) : (
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                        {businesses.map((biz, i) => (
-                            <button type="button" key={biz.id} onClick={() => handleBusinessSelect(biz)}
-                                className={`${bigTile} dark-preserve text-white min-h-[190px]`}
-                                style={{ background: i % 2 === 0
-                                    ? 'radial-gradient(420px 220px at 100% 0%, rgba(255,170,122,.45), transparent 60%), linear-gradient(135deg,#F26B25,#C9501A)'
-                                    : 'radial-gradient(420px 220px at 100% 0%, rgba(29,189,179,.40), transparent 60%), linear-gradient(135deg,#0B1226,#1A2547)' }}>
-                                <span className="w-24 h-24 rounded-[24px] bg-white/15 flex items-center justify-center shrink-0">
-                                    <img src={getImageUrl(biz.logo)} onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = '/logo.png'; }} className="w-16 h-16 object-contain" alt="" />
-                                </span>
-                                <span className="min-w-0 flex-1">
-                                    <span className="block text-[24px] font-extrabold leading-tight tracking-[-0.02em]">{biz.name}</span>
-                                    <span className="mt-2 inline-flex items-center gap-1.5 text-[13px] font-bold text-white/80">{biz.batches?.length || 0} batch{biz.batches?.length === 1 ? '' : 'es'} · Open <ChevronRight size={15} /></span>
-                                </span>
+                {/* Intake Switcher (if student is enrolled in multiple batches) */}
+                {allBatches.length > 1 && (
+                    <div className="flex items-center gap-2 overflow-x-auto pb-1 max-w-full">
+                        <span className="text-xs font-black uppercase tracking-wider text-[var(--sr-muted)] shrink-0 mr-1">
+                            Intake:
+                        </span>
+                        {allBatches.map(b => (
+                            <button
+                                key={b.id}
+                                type="button"
+                                onClick={() => handleBatchSwitch(b)}
+                                className={`px-4 py-2 rounded-2xl text-[12.5px] font-black shrink-0 transition-all cursor-pointer ${
+                                    selectedBatch?.id === b.id
+                                        ? 'bg-[#F26B25] text-white shadow-md'
+                                        : 'bg-[var(--sr-card)] text-[var(--sr-muted)] hover:text-[var(--sr-text)] border border-[var(--sr-card-border,rgba(0,0,0,0.06))]'
+                                }`}
+                            >
+                                {b.name}
                             </button>
                         ))}
                     </div>
-                )
-            )}
+                )}
+            </div>
 
-            {selectionLevel === 1 && (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-                    {getEnrolledStreams(selectedBusiness).map((stream, idx) => (
-                        <button type="button" key={idx} onClick={() => { setSelectedStream(stream); setSelectionLevel(2); }} className={`${bigTile} sr-card`}>
-                            <span className={`w-16 h-16 rounded-2xl flex items-center justify-center shrink-0 ${idx % 2 ? 'bg-[var(--sr-teal-soft)] text-[var(--sr-teal-ink)]' : 'bg-[var(--sr-orange-soft)] text-[var(--sr-orange-ink)]'}`}><Layers size={26} /></span>
-                            <span className="min-w-0 flex-1">
-                                <span className="block text-[21px] font-extrabold text-[var(--sr-text)]">{stream}</span>
-                                <span className="block text-[13px] font-semibold text-[var(--sr-muted)] mt-1">Stream</span>
-                            </span>
-                            <ChevronRight className="text-[var(--sr-muted)]" />
-                        </button>
-                    ))}
+            {/* Live Strip (when class is live or scheduled soon) */}
+            <LiveStrip />
+
+            {/* Empty state if not enrolled in any batch */}
+            {allBatches.length === 0 ? (
+                <div className="sr-card p-10 text-center rounded-3xl mt-4">
+                    <Empty
+                        icon={BookOpen}
+                        title="No Enrolled Classes Found"
+                        text="You are not enrolled in any active programmes yet. Explore available courses and enroll to unlock your classroom."
+                    />
+                    <button
+                        type="button"
+                        onClick={() => navigate('/student/explore')}
+                        className="mt-6 inline-flex items-center gap-2 px-6 py-3 rounded-2xl bg-[#F26B25] hover:bg-[#D9521A] text-white font-extrabold text-[14px] shadow-lg hover:shadow-xl transition-all cursor-pointer"
+                    >
+                        Explore Available Courses <ChevronRight size={17} />
+                    </button>
                 </div>
-            )}
+            ) : (
+                <>
+                    {/* Intake Hero Banner */}
+                    <div className="mb-8 rounded-[28px] p-6 sm:p-8 bg-[var(--sr-card)] border border-[var(--sr-card-border,rgba(0,0,0,0.06))] shadow-[0_4px_24px_rgba(0,0,0,0.04)] relative overflow-hidden">
+                        <div className="absolute top-0 right-0 w-80 h-80 rounded-full bg-gradient-to-br from-[#F26B25]/10 via-[#1DBDB3]/10 to-transparent blur-3xl pointer-events-none" />
 
-            {selectionLevel === 2 && (
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                    {getFilteredBatches().map(batch => (
-                        <button type="button" key={batch.id} onClick={() => { setSelectedBatch(batch); setSelectionLevel(3); setActiveStream(selectedStream); }} className={`${bigTile} sr-card`}>
-                            <span className="dark-preserve w-20 h-20 rounded-[22px] bg-[#0B1226] p-3.5 flex items-center justify-center shrink-0">
-                                <img src={getImageUrl(batch.logo || selectedBusiness?.logo)} onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = '/logo.png'; }} className="w-full h-full object-contain" alt="" />
-                            </span>
-                            <span className="min-w-0 flex-1">
-                                <span className="block text-[21px] font-extrabold text-[var(--sr-text)] truncate">{batch.name}</span>
-                                <span className="block text-[13px] font-semibold text-[var(--sr-muted)] mt-1">View subjects</span>
-                            </span>
-                            <ChevronRight className="text-[var(--sr-muted)]" />
-                        </button>
-                    ))}
-                </div>
-            )}
-
-            {selectionLevel === 3 && (
-                <div className="space-y-5">
-                    {(() => {
-                        const streams = Array.from(new Set(selectedBatch?.groups?.flatMap(g => g.courses?.map(c => c.stream).filter(Boolean))));
-                        if (streams.length === 0) return null;
-                        return (
-                            <div className="flex flex-wrap gap-2">
-                                {['All', ...streams].map(stream => (
-                                    <button type="button" key={stream} onClick={() => setActiveStream(stream)}
-                                        className={`h-10 px-4 rounded-xl text-[13px] font-extrabold transition-colors cursor-pointer ${activeStream === stream ? 'bg-[var(--sr-navy)] text-white dark:bg-white dark:text-[#0B1226]' : 'bg-[var(--sr-card)] text-[var(--sr-muted)] hover:text-[var(--sr-text)]'}`}>
-                                        {stream}
-                                    </button>
-                                ))}
+                        <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
+                            <div className="flex items-start sm:items-center gap-4 sm:gap-5">
+                                <span className="w-16 h-16 sm:w-20 sm:h-20 rounded-[22px] bg-gradient-to-br from-[#0B1226] to-[#1A2547] p-3.5 flex items-center justify-center shrink-0 shadow-md">
+                                    <img
+                                        src={selectedBatch?.logo || selectedBusiness?.logo || '/logo.png'}
+                                        onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = '/logo.png'; }}
+                                        className="w-full h-full object-contain"
+                                        alt=""
+                                    />
+                                </span>
+                                <div>
+                                    <div className="flex items-center gap-2 flex-wrap">
+                                        <span className="text-xs font-black uppercase tracking-wider px-2.5 py-0.5 rounded-lg bg-[#F26B25]/15 text-[#F26B25] border border-[#F26B25]/25">
+                                            {selectedBusiness?.name || 'Combined Mathematics'}
+                                        </span>
+                                        <span className="text-xs font-black uppercase tracking-wider px-2.5 py-0.5 rounded-lg bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25 flex items-center gap-1">
+                                            <CheckCircle2 size={12} /> Full Syllabus Access
+                                        </span>
+                                    </div>
+                                    <h2 className="text-xl sm:text-2xl md:text-3xl font-black text-[var(--sr-text)] tracking-tight mt-1.5">
+                                        {selectedBatch?.name || 'Classroom Intake'}
+                                    </h2>
+                                    <p className="text-[13px] font-semibold text-[var(--sr-muted)] mt-1">
+                                        All your active theory lectures, Zoom recordings, and paper materials are unlocked below.
+                                    </p>
+                                </div>
                             </div>
-                        );
-                    })()}
-                    {renderGroupedCourses()}
-                </div>
+
+                            {/* Class Format Filters */}
+                            <div className="flex items-center gap-2 self-start md:self-auto shrink-0 bg-[var(--sr-card-2,#f8f6f0)] dark:bg-black/20 p-1.5 rounded-2xl border border-[var(--sr-card-border,rgba(0,0,0,0.06))]">
+                                <button
+                                    type="button"
+                                    onClick={() => setClassTypeFilter('All')}
+                                    className={`px-3.5 py-1.5 rounded-xl text-xs font-black transition-all cursor-pointer ${
+                                        classTypeFilter === 'All'
+                                            ? 'bg-[var(--sr-navy)] text-white dark:bg-white dark:text-[#0B1226] shadow-sm'
+                                            : 'text-[var(--sr-muted)] hover:text-[var(--sr-text)]'
+                                    }`}
+                                >
+                                    All ({batchCourses.length})
+                                </button>
+                                {theoryCount > 0 && (
+                                    <button
+                                        type="button"
+                                        onClick={() => setClassTypeFilter('Theory')}
+                                        className={`px-3.5 py-1.5 rounded-xl text-xs font-black transition-all cursor-pointer ${
+                                            classTypeFilter === 'Theory'
+                                                ? 'bg-[#F26B25] text-white shadow-sm'
+                                                : 'text-[var(--sr-muted)] hover:text-[var(--sr-text)]'
+                                        }`}
+                                    >
+                                        📘 Theory ({theoryCount})
+                                    </button>
+                                )}
+                                {paperCount > 0 && (
+                                    <button
+                                        type="button"
+                                        onClick={() => setClassTypeFilter('Paper')}
+                                        className={`px-3.5 py-1.5 rounded-xl text-xs font-black transition-all cursor-pointer ${
+                                            classTypeFilter === 'Paper'
+                                                ? 'bg-[#1DBDB3] text-white shadow-sm'
+                                                : 'text-[var(--sr-muted)] hover:text-[var(--sr-text)]'
+                                        }`}
+                                    >
+                                        📝 Paper ({paperCount})
+                                    </button>
+                                )}
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* Section Title */}
+                    <div className="flex items-center justify-between mb-5">
+                        <h3 className="text-lg sm:text-xl font-black text-[var(--sr-text)] flex items-center gap-2.5">
+                            <span className="w-8 h-8 rounded-xl bg-[#F26B25]/15 text-[#F26B25] flex items-center justify-center">
+                                <GraduationCap size={18} />
+                            </span>
+                            Enrolled Subjects ({filteredCourses.length})
+                        </h3>
+                    </div>
+
+                    {/* Large Modern Subject Cards Grid */}
+                    {filteredCourses.length === 0 ? (
+                        <div className="sr-card p-12 text-center rounded-3xl">
+                            <Empty
+                                icon={BookOpen}
+                                title={`No ${classTypeFilter} subjects found`}
+                                text="Try selecting 'All' from the filters above."
+                            />
+                        </div>
+                    ) : (
+                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                            {filteredCourses.map((course, idx) => {
+                                const theme = cardThemes[idx % cardThemes.length];
+                                const isPaper = course.courseType === 2;
+
+                                return (
+                                    <div
+                                        key={course.id}
+                                        onClick={() => setOpenedCourseId(course.id)}
+                                        className="group rounded-[28px] bg-[var(--sr-card)] border border-[var(--sr-card-border,rgba(0,0,0,0.06))] p-6 sm:p-7 flex flex-col justify-between transition-all duration-300 hover:-translate-y-1.5 hover:shadow-[0_20px_40px_rgba(0,0,0,0.08)] cursor-pointer relative overflow-hidden"
+                                    >
+                                        {/* Subtle top gradient accent */}
+                                        <div
+                                            className={`absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r ${theme.gradient}`}
+                                        />
+
+                                        <div>
+                                            {/* Card Top Row: Code Badge + Format */}
+                                            <div className="flex items-center justify-between gap-2 mb-4">
+                                                <div className="flex items-center gap-2">
+                                                    <span className={`w-11 h-11 rounded-2xl flex items-center justify-center font-black text-xs text-white ${theme.iconBg} shadow-sm group-hover:scale-105 transition-transform`}>
+                                                        {(course.code || course.name || 'SUB').slice(0, 3).toUpperCase()}
+                                                    </span>
+                                                    <div>
+                                                        <span className="block text-[11px] font-black uppercase tracking-wider text-[var(--sr-muted)]">
+                                                            {course.stream || selectedBusiness?.name || 'Classroom'}
+                                                        </span>
+                                                        <span className="block text-xs font-bold text-[var(--sr-text)]">
+                                                            {isPaper ? '📝 Paper Class' : '📘 Theory Class'}
+                                                        </span>
+                                                    </div>
+                                                </div>
+
+                                                <span className="px-2.5 py-1 rounded-full text-[10.5px] font-black uppercase tracking-wider bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25">
+                                                    Full Access
+                                                </span>
+                                            </div>
+
+                                            {/* Big Bold Subject Title */}
+                                            <h3 className="text-xl sm:text-2xl font-black text-[var(--sr-text)] tracking-tight leading-snug group-hover:text-[#F26B25] transition-colors mt-2">
+                                                {course.name}
+                                            </h3>
+
+                                            {/* Lecturer */}
+                                            <div className="mt-2.5 flex items-center gap-2 text-[13px] font-bold text-[var(--sr-muted)]">
+                                                <span className="text-base">👨‍🏫</span>
+                                                <span className="truncate">{course.lecturerName || 'Eng. S. Senanayake'}</span>
+                                            </div>
+
+                                            {/* Content Highlights */}
+                                            <div className="mt-5 pt-4 border-t border-[var(--sr-card-border,rgba(0,0,0,0.06))] space-y-2">
+                                                <div className="flex items-center gap-2 text-xs font-bold text-[var(--sr-muted)]">
+                                                    <span className="w-5 h-5 rounded-lg bg-[#F26B25]/10 text-[#F26B25] flex items-center justify-center shrink-0">
+                                                        <PlayCircle size={12} />
+                                                    </span>
+                                                    <span>Video Lessons & Zoom Replays</span>
+                                                </div>
+                                                <div className="flex items-center gap-2 text-xs font-bold text-[var(--sr-muted)]">
+                                                    <span className="w-5 h-5 rounded-lg bg-[#1DBDB3]/10 text-[#0D9488] dark:text-[#1DBDB3] flex items-center justify-center shrink-0">
+                                                        <Radio size={12} />
+                                                    </span>
+                                                    <span>Live Interactive Classes & Zoom</span>
+                                                </div>
+                                                <div className="flex items-center gap-2 text-xs font-bold text-[var(--sr-muted)]">
+                                                    <span className="w-5 h-5 rounded-lg bg-[#0B1226]/10 dark:bg-white/10 text-[var(--sr-text)] flex items-center justify-center shrink-0">
+                                                        <FileText size={12} />
+                                                    </span>
+                                                    <span>Structured Notes & PDF Tutes</span>
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        {/* Bottom Action Button */}
+                                        <div className="mt-6 pt-4 border-t border-[var(--sr-card-border,rgba(0,0,0,0.06))] flex items-center justify-between">
+                                            <span className="text-[12px] font-extrabold text-[var(--sr-muted)]">
+                                                Start Learning
+                                            </span>
+                                            <button
+                                                type="button"
+                                                onClick={(e) => {
+                                                    e.stopPropagation();
+                                                    setOpenedCourseId(course.id);
+                                                }}
+                                                className={`px-4 py-2.5 rounded-xl text-white font-extrabold text-xs flex items-center gap-1.5 shadow-md group-hover:shadow-lg transition-all ${theme.btnBg} cursor-pointer`}
+                                            >
+                                                Enter Subject <ChevronRight size={15} className="group-hover:translate-x-0.5 transition-transform" />
+                                            </button>
+                                        </div>
+                                    </div>
+                                );
+                            })}
+                        </div>
+                    )}
+                </>
             )}
         </div>
     );
@@ -420,7 +397,7 @@ function LiveStrip() {
     const live = liveNow || next;
     if (!live) return null;
     return (
-        <div className={`mb-5 rounded-[24px] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center gap-4 ${liveNow ? 'dark-preserve text-white' : 'sr-card'}`}
+        <div className={`mb-6 rounded-[24px] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center gap-4 ${liveNow ? 'dark-preserve text-white shadow-lg' : 'sr-card'}`}
             style={liveNow ? { background: 'linear-gradient(135deg,#F26B25,#D9521A)' } : undefined}>
             <span className={`w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 ${liveNow ? 'bg-white text-[#F26B25]' : 'bg-[var(--sr-teal-soft)] text-[var(--sr-teal-ink)]'}`}>
                 {liveNow ? <Radio size={22} className="animate-pulse" /> : <CalendarClock size={22} />}
@@ -431,7 +408,7 @@ function LiveStrip() {
                 <div className={`text-[12.5px] truncate ${liveNow ? 'text-white/75' : 'text-[var(--sr-muted)]'}`}>{liveTimeLabel(live)}</div>
             </div>
             {liveNow && (
-                <button type="button" onClick={() => joinLiveClass(liveNow, reload)} className="h-11 px-5 rounded-2xl bg-white text-[#C24A12] font-extrabold text-[14px] flex items-center justify-center gap-2 cursor-pointer">
+                <button type="button" onClick={() => joinLiveClass(liveNow, reload)} className="h-11 px-5 rounded-2xl bg-white text-[#C24A12] font-extrabold text-[14px] flex items-center justify-center gap-2 cursor-pointer shadow-md hover:scale-105 active:scale-95 transition-all">
                     <Video size={17} /> Join & mark attendance
                 </button>
             )}

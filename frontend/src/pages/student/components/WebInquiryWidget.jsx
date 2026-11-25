@@ -353,31 +353,25 @@ const WebInquiryWidget = ({ businesses, setActiveTab }) => {
     if (!isOpen) {
         return (
             <button 
+                type="button"
                 onClick={() => setIsOpen(true)}
-                className={`fixed bottom-6 right-6 md:bottom-24 z-50 text-white rounded-full p-3.5 sm:px-4 sm:py-3.5 shadow-2xl hover:scale-105 active:scale-95 transition-all duration-300 flex items-center gap-2.5 ${
-                    unreadTotal > 0 
-                        ? 'bg-gradient-to-r from-red-600 to-rose-600 animate-pulse ring-4 ring-red-400/30' 
-                        : 'bg-gradient-to-r from-sky-500 via-blue-600 to-indigo-600 hover:shadow-[0_0_25px_rgba(14,165,233,0.6)] ring-2 ring-sky-300/40'
-                }`}
-                title="LUMI Chat & Paper Guider Desk"
+                className="fixed bottom-6 right-6 md:bottom-20 z-50 rounded-full w-14 h-14 sm:w-16 sm:h-16 shadow-[0_8px_30px_rgba(0,0,0,0.35)] hover:shadow-[0_0_25px_rgba(29,189,179,0.55)] hover:scale-110 active:scale-95 transition-all duration-300 flex items-center justify-center p-1 bg-black border-2 border-[#1DBDB3] hover:border-[#F26B25] group cursor-pointer"
+                title="LUMI Campus Support"
+                aria-label="Open LUMI Chat"
             >
-                <div className="relative flex items-center justify-center">
-                    <MessageCircle size={24} className="text-white drop-shadow" />
-                    <Sparkles size={12} className="absolute -top-1 -right-1 text-yellow-300 animate-pulse" />
-                    {unreadTotal > 0 && (
-                        <span className="absolute -top-2.5 -right-2.5 bg-red-600 text-white text-[11px] font-black w-5 h-5 rounded-full flex items-center justify-center animate-bounce border-2 border-white shadow-md">
-                            {unreadTotal}
-                        </span>
-                    )}
+                <div className="relative w-full h-full rounded-full overflow-hidden flex items-center justify-center bg-black">
+                    <img 
+                        src="/lumi-logo.png" 
+                        alt="LUMI" 
+                        className="w-full h-full object-cover rounded-full group-hover:scale-105 transition-transform"
+                    />
+                    <span className="absolute bottom-0.5 right-0.5 w-3.5 h-3.5 bg-emerald-500 border-2 border-black rounded-full shadow" />
                 </div>
-                <div className="hidden sm:flex flex-col text-left leading-tight">
-                    <span className="text-xs font-black tracking-wider uppercase flex items-center gap-1 text-white">
-                        LUMI Chat
+                {unreadTotal > 0 && (
+                    <span className="absolute -top-1 -right-1 bg-red-600 text-white text-[11px] font-black w-5 h-5 rounded-full flex items-center justify-center animate-bounce border-2 border-white shadow-md">
+                        {unreadTotal}
                     </span>
-                    <span className="text-[10px] text-sky-100 font-medium opacity-90">
-                        {isEnrolledInPaperClass ? 'Paper Guiders & Help' : 'Campus Support'}
-                    </span>
-                </div>
+                )}
             </button>
         );
     }

@@ -41,6 +41,7 @@ import ExecutiveStatsHub from './pages/admin/ExecutiveStatsHub';
 import BentoContentHub from './components/bento/BentoContentHub';
 import StaffManagement from './components/common/StaffManagement';
 import PaymentManagement from './components/common/PaymentManagement';
+import PaymentReview from './components/payments-review/PaymentReview';
 
 import StudentDataCenter from './components/common/StudentDataCenter';
 import ClassTimetable from './components/common/ClassTimetable';
@@ -329,7 +330,9 @@ export default function App() {
               {/* Common Panels */}
               <Route path="/admin/content-hub" element={<BentoContentHub loggedInUser={loggedInUser} />} />
               <Route path="/admin/staff" element={<StaffManagement loggedInUser={loggedInUser} />} />
-              <Route path="/admin/payments" element={<PaymentManagement loggedInUser={loggedInUser} />} />
+              <Route path="/admin/payments" element={<PaymentReview loggedInUser={loggedInUser} />} />
+              {/* old screen kept for a while as a fallback */}
+              <Route path="/admin/payments-classic" element={<PaymentManagement loggedInUser={loggedInUser} />} />
 
               <Route path="/admin/student-center" element={<StudentDataCenter loggedInUser={loggedInUser} />} />
               <Route path="/workspace/timetable" element={<ClassTimetable />} />

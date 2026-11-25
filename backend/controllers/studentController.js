@@ -456,6 +456,42 @@ exports.getStudentDashboard = async (req, res) => {
                 include: { group: true }
             });
 
+            // Check for missing subjects that might be AcademicSubject (ERP)
+            const missingSubjectIds = rawSubjectIds.filter(id => !enrolledCourses.some(c => c.id === id));
+            if (missingSubjectIds.length > 0) {
+                try {
+                    const academicSubs = await prisma.$queryRawUnsafe(`
+                        SELECT s.id, s.name, s.code, s.type, s.intakeId, i.name as intakeName, l.name as lecturerName
+                        FROM AcademicSubject s
+                        JOIN AcademicIntake i ON s.intakeId = i.id
+                        LEFT JOIN AcademicLecturer l ON s.lecturerId = l.id
+                        WHERE s.id IN (${missingSubjectIds.join(',')})
+                    `);
+                    if (academicSubs && academicSubs.length > 0) {
+                        academicSubs.forEach(as => {
+                            enrolledCourses.push({
+                                id: as.id,
+                                name: as.name,
+                                code: as.code || 'ERP',
+                                courseType: as.type === 'paper' ? 2 : 1,
+                                lecturerName: as.lecturerName || 'Lecturer',
+                                group: { name: as.intakeName }
+                            });
+                        });
+
+                        const academicContents = await prisma.$queryRawUnsafe(`
+                            SELECT contentType FROM AcademicContent WHERE subjectId IN (${missingSubjectIds.join(',')})
+                        `);
+                        if (academicContents && academicContents.length > 0) {
+                            unlockedVideos += academicContents.filter(c => ['live', 'recording', '1', '2'].includes(String(c.contentType).toLowerCase())).length;
+                            studyMaterials += academicContents.filter(c => ['document', 'paper', 'spaper', 'testranking', '3', '4', '5'].includes(String(c.contentType).toLowerCase())).length;
+                        }
+                    }
+                } catch (e) {
+                    console.error("Dashboard AcademicSubject query error:", e);
+                }
+            }
+
             // Start with only the courses the student directly paid for
             rawSubjectIds.forEach(id => expandedCourseIds.add(id));
 
@@ -1529,6 +1565,103 @@ exports.getStudentClassroom = async (req, res) => {
 
         });
 
+        // 🌟 ERP Academic Intakes integration 🌟
+        const erpPayments = effectivePayments.filter(p => !p.batchId || (p.remark && p.remark.includes('[ERP_INTAKE:')));
+        if (erpPayments.length > 0) {
+            const erpSubjectIds = new Set();
+            erpPayments.forEach(p => {
+                if (p.subjects) {
+                    parseSafeSubjectIds(p.subjects).forEach(id => erpSubjectIds.add(id));
+                }
+            });
+
+            if (erpSubjectIds.size > 0) {
+                try {
+                    const academicSubs = await prisma.$queryRawUnsafe(`
+                        SELECT s.id, s.name, s.code, s.type, s.intakeId, i.name as intakeName, i.logo as intakeLogo, y.title as yearTitle
+                        FROM AcademicSubject s
+                        JOIN AcademicIntake i ON s.intakeId = i.id
+                        LEFT JOIN AcademicYear y ON i.yearId = y.id
+                        WHERE s.id IN (${Array.from(erpSubjectIds).join(',')})
+                    `);
+                    const academicSubMap = new Map();
+                    (academicSubs || []).forEach(s => academicSubMap.set(s.id, s));
+
+                    for (const p of erpPayments) {
+                        const pSubIds = parseSafeSubjectIds(p.subjects || '[]');
+                        const matchingSubs = pSubIds.map(id => academicSubMap.get(id)).filter(Boolean);
+                        if (matchingSubs.length === 0) continue;
+
+                        const firstSub = matchingSubs[0];
+                        const intakeId = firstSub.intakeId;
+                        const intakeName = firstSub.intakeName;
+                        const yearTitle = firstSub.yearTitle;
+                        const intakeLogo = firstSub.intakeLogo;
+
+                        let groupTitle = 'Default Group';
+                        let rawGroupId = `erp_grp_${p.id}`;
+                        if (p.remark) {
+                            const gMatch = p.remark.match(/group=([^\s()]+)(?:\s*\(([^)]+)\))?/);
+                            if (gMatch) {
+                                rawGroupId = gMatch[1];
+                                groupTitle = gMatch[2] || gMatch[1];
+                            }
+                        }
+
+                        let biz = businesses.find(b => b.id === p.businessId);
+                        if (!biz) {
+                            const dbBiz = await prisma.business.findUnique({ where: { id: p.businessId } });
+                            if (dbBiz) {
+                                biz = { ...dbBiz, batches: [] };
+                                businesses.push(biz);
+                            }
+                        }
+                        if (!biz) continue;
+                        if (!biz.batches) biz.batches = [];
+
+                        const batchId = `intake_${intakeId}`;
+                        let batch = biz.batches.find(b => b.id === batchId || b.rawId === intakeId);
+                        if (!batch) {
+                            batch = {
+                                id: batchId,
+                                rawId: intakeId,
+                                name: `${intakeName}${yearTitle ? ` (${yearTitle})` : ''}`,
+                                logo: intakeLogo || biz.logo,
+                                groups: []
+                            };
+                            biz.batches.push(batch);
+                        }
+
+                        let group = batch.groups.find(g => g.id === rawGroupId || g.name === groupTitle);
+                        if (!group) {
+                            group = {
+                                id: rawGroupId,
+                                name: groupTitle,
+                                classType: matchingSubs.some(s => s.type === 'paper') ? 2 : 1,
+                                courses: []
+                            };
+                            batch.groups.push(group);
+                        }
+
+                        matchingSubs.forEach(sub => {
+                            if (!group.courses.some(c => c.id === sub.id)) {
+                                group.courses.push({
+                                    id: sub.id,
+                                    name: sub.name,
+                                    code: sub.code || 'ERP',
+                                    stream: biz.name || 'Maths',
+                                    courseType: sub.type === 'paper' ? 2 : 1,
+                                    studentPaymentType: p.payment_type || 1
+                                });
+                            }
+                        });
+                    }
+                } catch (e) {
+                    console.error("ERP Classroom resolution error:", e);
+                }
+            }
+        }
+
         const safeData = safeJson(businesses);
         res.status(200).json({ businesses: safeData }); 
     } catch (error) {
@@ -1547,6 +1680,121 @@ exports.getCourseModules = async (req, res) => {
             where: { id: parseInt(id) },
             include: { group: true }
         });
+
+        // 🌟 ERP Academic Subject support 🌟
+        if (!requestedCourse) {
+            try {
+                const rawSubs = await prisma.$queryRawUnsafe(`
+                    SELECT s.*, i.name as intakeName, i.logo as intakeLogo, y.title as yearTitle, l.name as lecturerName
+                    FROM AcademicSubject s
+                    JOIN AcademicIntake i ON s.intakeId = i.id
+                    LEFT JOIN AcademicYear y ON i.yearId = y.id
+                    LEFT JOIN AcademicLecturer l ON s.lecturerId = l.id
+                    WHERE s.id = ?
+                `, parseInt(id));
+
+                if (rawSubs && rawSubs.length > 0) {
+                    const academicSubject = rawSubs[0];
+
+                    // Check student payment permission for this subject
+                    const allStudentPayments = await prisma.payment.findMany({
+                        where: { studentId: parseInt(studentId), status: { in: [1, 4] } }
+                    });
+                    const hasPayment = allStudentPayments.some(p => {
+                        const subs = parseSafeSubjectIds(p.subjects);
+                        return subs.includes(parseInt(id));
+                    });
+
+                    if (!hasPayment) {
+                        return res.status(403).json({ error: "NOT_ENROLLED", message: "You are not enrolled in this subject." });
+                    }
+
+                    // Fetch AcademicFolder
+                    const academicFolders = await prisma.$queryRawUnsafe(`
+                        SELECT id, name as title, contentType, parentId, itemOrder
+                        FROM AcademicFolder
+                        WHERE subjectId = ?
+                        ORDER BY itemOrder ASC, id ASC
+                    `, academicSubject.id);
+
+                    const lessonGroups = (academicFolders || []).map(f => ({
+                        id: f.id,
+                        title: f.title,
+                        type: (f.contentType === 'recording' || f.contentType === '2') ? 2
+                            : (f.contentType === 'document' || f.contentType === '3') ? 3
+                            : (f.contentType === 'paper' || f.contentType === '4' || f.contentType === 'testRanking') ? 4 : 1,
+                        itemOrder: f.itemOrder || 1,
+                        parentId: f.parentId || null
+                    }));
+
+                    // Fetch AcademicContent
+                    const rawAcademicContents = await prisma.$queryRawUnsafe(`
+                        SELECT *
+                        FROM AcademicContent
+                        WHERE subjectId = ?
+                        ORDER BY itemOrder ASC, id DESC
+                    `, academicSubject.id);
+
+                    const contentsProcessed = (rawAcademicContents || []).map(ac => {
+                        const typeStr = String(ac.contentType || 'recording').toLowerCase();
+                        return {
+                            id: ac.id,
+                            title: ac.title,
+                            contentType: typeStr,
+                            link: ac.videoUrl || ac.fileUrl || ac.youtubeUrl || ac.vimeoUrl || '',
+                            youtubeLink: ac.youtubeUrl || null,
+                            vimeoLink: ac.vimeoUrl || null,
+                            fileName: ac.fileName || (ac.fileUrl ? ac.fileUrl.split('/').pop() : null),
+                            meetingId: ac.zoomMeetingId || null,
+                            thumbnail: ac.thumbnail || null,
+                            date: ac.date,
+                            startTime: ac.startTime,
+                            endTime: ac.endTime,
+                            durationMinutes: ac.durationMinutes,
+                            contentGroupId: ac.folderId || null,
+                            content_group_id: ac.folderId || null,
+                            itemOrder: ac.itemOrder || 1,
+                            createdAt: ac.createdAt,
+                            paperTime: ac.paperTime || 60,
+                            questionCount: ac.questionCount || 0
+                        };
+                    });
+
+                    const liveClasses = contentsProcessed.filter(c => c.contentType === 'live' || c.contentType === '1');
+                    const recordings = contentsProcessed.filter(c => c.contentType === 'recording' || c.contentType === '2');
+                    const documents = contentsProcessed.filter(c => c.contentType === 'document' || c.contentType === '3');
+                    const sPapers = contentsProcessed.filter(c => c.contentType === 'spaper' || c.contentType === '4');
+                    const papers = contentsProcessed.filter(c => c.contentType === 'paper' || c.contentType === '5');
+                    const rankingTests = contentsProcessed.filter(c => ['testranking', 'rankingtest', 'ranking_test', 'test', 'spaper', 'paper', '4', '5'].includes(c.contentType));
+
+                    const safeData = safeJson({
+                        course: {
+                            id: academicSubject.id,
+                            name: academicSubject.name,
+                            code: academicSubject.code || 'ERP',
+                            lecturerName: academicSubject.lecturerName || 'Lecturer',
+                            courseType: academicSubject.type === 'paper' ? 2 : 1,
+                            description: academicSubject.description || '',
+                            intakeName: academicSubject.intakeName,
+                            yearTitle: academicSubject.yearTitle
+                        },
+                        lessonGroups,
+                        contents: contentsProcessed,
+                        liveClasses,
+                        recordings,
+                        documents,
+                        sPapers,
+                        papers,
+                        rankingTests,
+                        paidStatus: 1
+                    });
+
+                    return res.status(200).json(safeData);
+                }
+            } catch (academicErr) {
+                console.error("Academic module resolution error:", academicErr);
+            }
+        }
 
         let targetCourseIds = [BigInt(id)];
 
