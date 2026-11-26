@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { MessageCircle, Bell, Check, Phone, ArrowRight } from 'lucide-react';
+import { MessageCircle, Bell, Check, Phone, ArrowRight, Info } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { FaPhoneAlt, FaWhatsapp } from 'react-icons/fa';
 import axios from '../../api/axios';
@@ -63,6 +63,15 @@ export default function LeadCallCard({ lead, roundData, activeRound, index, onSa
       }
   };
 
+  const isEnrolled = Boolean(
+    lead.enrollmentStatus &&
+    (lead.enrollmentStatus === 'ENROLLED' ||
+      lead.enrollmentStatus === 'PAID' ||
+      lead.enrollmentStatus.startsWith('ENROLLED_') ||
+      lead.studentId ||
+      lead.isEnrolled)
+  );
+
   return (
     <div className={`bg-[#1e1b4b]/80 backdrop-blur-md rounded-2xl border ${isDisabled ? 'border-slate-500/50 opacity-80' : 'border-indigo-500/20 hover:border-indigo-400/50'} p-5 shadow-xl mb-2 transition-all group relative overflow-hidden`}>
       {isFrozen && !isReadOnly && (
@@ -77,7 +86,18 @@ export default function LeadCallCard({ lead, roundData, activeRound, index, onSa
             {index + 1}
           </div>
           <div>
-            <h3 className="text-xl font-black text-white leading-tight tracking-wide">{lead.phone?.split('_')[0]}</h3>
+            <div className="flex items-center gap-2">
+              <h3 className="text-xl font-black text-white leading-tight tracking-wide">{lead.phone?.split('_')[0]}</h3>
+              {isEnrolled && (
+                <span
+                  className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-500/20 text-emerald-400 border border-emerald-500/40 shadow-xs"
+                  title={`Enrolled: ${lead.enrollmentStatus || 'Student'}`}
+                >
+                  <Info size={11} className="shrink-0" />
+                  Enrolled
+                </span>
+              )}
+            </div>
             <p className="text-slate-400 text-sm font-medium">~ {lead.name || 'Unknown'}</p>
           </div>
         </div>
@@ -112,10 +132,10 @@ export default function LeadCallCard({ lead, roundData, activeRound, index, onSa
                   callOutcome === 'NO_ANSWER' ? 'border-blue-500/30 text-blue-400 focus:border-blue-500/60' : 
                   'border-rose-500/30 text-rose-400 focus:border-rose-500/60'}`}
             >
-              <option value="PENDING">⌛ PENDING</option>
-              <option value="ANSWERED">✅ ANSWERED</option>
-              <option value="NO_ANSWER">🔇 NO ANSWER</option>
-              <option value="REJECT">❌ REJECT</option>
+              <option value="PENDING">⌛ Pending</option>
+              <option value="ANSWERED">✅ Answer</option>
+              <option value="NO_ANSWER">🔇 No Answer</option>
+              <option value="REJECT">❌ Reject</option>
             </select>
           </div>
         </div>

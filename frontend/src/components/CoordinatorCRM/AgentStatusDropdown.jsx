@@ -83,38 +83,38 @@ export default function AgentStatusDropdown() {
         switch (currentStatus) {
             case 'ACTIVE':
                 return {
-                    color: 'text-emerald-300',
+                    color: 'text-emerald-800 dark:text-emerald-300',
                     bg: 'bg-emerald-500/15 hover:bg-emerald-500/25',
-                    border: 'border-emerald-500/40 hover:border-emerald-400',
-                    dotColor: 'bg-emerald-400',
-                    icon: <Activity size={13} className="text-emerald-400" />,
+                    border: 'border-emerald-500/40 hover:border-emerald-500 dark:border-emerald-500/40 dark:hover:border-emerald-400',
+                    dotColor: 'bg-emerald-500 dark:bg-emerald-400',
+                    icon: <Activity size={13} className="text-emerald-700 dark:text-emerald-400" />,
                     label: 'ACTIVE'
                 };
             case 'LUNCH':
                 return {
-                    color: 'text-amber-300',
+                    color: 'text-amber-800 dark:text-amber-300',
                     bg: 'bg-amber-500/15 hover:bg-amber-500/25',
-                    border: 'border-amber-500/40 hover:border-amber-400',
-                    dotColor: 'bg-amber-400',
-                    icon: <Coffee size={13} className="text-amber-400" />,
+                    border: 'border-amber-500/40 hover:border-amber-500 dark:border-amber-500/40 dark:hover:border-amber-400',
+                    dotColor: 'bg-amber-500 dark:bg-amber-400',
+                    icon: <Coffee size={13} className="text-amber-700 dark:text-amber-400" />,
                     label: 'LUNCH'
                 };
             case 'AWAY':
                 return {
-                    color: 'text-orange-300',
+                    color: 'text-orange-800 dark:text-orange-300',
                     bg: 'bg-orange-500/15 hover:bg-orange-500/25',
-                    border: 'border-orange-500/40 hover:border-orange-400',
-                    dotColor: 'bg-orange-400',
-                    icon: <UserX size={13} className="text-orange-400" />,
+                    border: 'border-orange-500/40 hover:border-orange-500 dark:border-orange-500/40 dark:hover:border-orange-400',
+                    dotColor: 'bg-orange-500 dark:bg-orange-400',
+                    icon: <UserX size={13} className="text-orange-700 dark:text-orange-400" />,
                     label: 'AWAY'
                 };
             default:
                 return {
-                    color: 'text-rose-300',
+                    color: 'text-rose-800 dark:text-rose-300',
                     bg: 'bg-rose-500/15 hover:bg-rose-500/25',
-                    border: 'border-rose-500/40 hover:border-rose-400',
-                    dotColor: 'bg-rose-400',
-                    icon: <PhoneOff size={13} className="text-rose-400" />,
+                    border: 'border-rose-500/40 hover:border-rose-500 dark:border-rose-500/40 dark:hover:border-rose-400',
+                    dotColor: 'bg-rose-500 dark:bg-rose-400',
+                    icon: <PhoneOff size={13} className="text-rose-700 dark:text-rose-400" />,
                     label: 'OFFLINE'
                 };
         }
@@ -141,29 +141,29 @@ export default function AgentStatusDropdown() {
             </button>
 
             {isOpen && (
-                <div className="absolute top-full mt-1.5 right-0 bg-slate-900/95 backdrop-blur-xl border border-white/10 rounded-xl shadow-2xl overflow-hidden z-50 w-36 flex flex-col p-1 gap-0.5 animate-fade-in-up">
+                <div className="absolute top-full mt-1.5 right-0 bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl border border-slate-200 dark:border-white/10 rounded-xl shadow-2xl overflow-hidden z-50 w-36 flex flex-col p-1 gap-0.5 animate-fade-in-up">
                     <button
                         onClick={() => handleStatusChange('ACTIVE')}
-                        className={`flex items-center gap-2 px-3 py-2 text-xs font-bold rounded-lg transition-all text-left ${status === 'ACTIVE' ? 'bg-emerald-500/20 text-emerald-300' : 'text-emerald-400/90 hover:bg-white/5'}`}
+                        className={`flex items-center gap-2 px-3 py-2 text-xs font-bold rounded-lg transition-all text-left ${status === 'ACTIVE' ? 'bg-emerald-500/20 text-emerald-800 dark:text-emerald-300' : 'text-emerald-700 dark:text-emerald-400/90 hover:bg-slate-100 dark:hover:bg-white/5'}`}
                     >
                         <Activity size={13} /> ACTIVE
                     </button>
                     <button
                         onClick={() => handleStatusChange('LUNCH')}
-                        className={`flex items-center gap-2 px-3 py-2 text-xs font-bold rounded-lg transition-all text-left ${status === 'LUNCH' ? 'bg-amber-500/20 text-amber-300' : 'text-amber-400/90 hover:bg-white/5'}`}
+                        className={`flex items-center gap-2 px-3 py-2 text-xs font-bold rounded-lg transition-all text-left ${status === 'LUNCH' ? 'bg-amber-500/20 text-amber-800 dark:text-amber-300' : 'text-amber-700 dark:text-amber-400/90 hover:bg-slate-100 dark:hover:bg-white/5'}`}
                     >
                         <Coffee size={13} /> LUNCH
                     </button>
                     <button
                         onClick={() => handleStatusChange('AWAY')}
-                        className={`flex items-center gap-2 px-3 py-2 text-xs font-bold rounded-lg transition-all text-left ${status === 'AWAY' ? 'bg-orange-500/20 text-orange-300' : 'text-orange-400/90 hover:bg-white/5'}`}
+                        className={`flex items-center gap-2 px-3 py-2 text-xs font-bold rounded-lg transition-all text-left ${status === 'AWAY' ? 'bg-orange-500/20 text-orange-800 dark:text-orange-300' : 'text-orange-700 dark:text-orange-400/90 hover:bg-slate-100 dark:hover:bg-white/5'}`}
                     >
                         <UserX size={13} /> AWAY
                     </button>
-                    <div className="my-0.5 border-t border-white/5" />
+                    <div className="my-0.5 border-t border-slate-200 dark:border-white/5" />
                     <button
                         onClick={() => handleStatusChange('OFFLINE')}
-                        className={`flex items-center gap-2 px-3 py-2 text-xs font-bold rounded-lg transition-all text-left ${status === 'OFFLINE' ? 'bg-rose-500/20 text-rose-300' : 'text-rose-400/90 hover:bg-white/5'}`}
+                        className={`flex items-center gap-2 px-3 py-2 text-xs font-bold rounded-lg transition-all text-left ${status === 'OFFLINE' ? 'bg-rose-500/20 text-rose-800 dark:text-rose-300' : 'text-rose-700 dark:text-rose-400/90 hover:bg-slate-100 dark:hover:bg-white/5'}`}
                     >
                         <PhoneOff size={13} /> OFFLINE
                     </button>

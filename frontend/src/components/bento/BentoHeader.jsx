@@ -180,9 +180,9 @@ export default function BentoHeader({ onOpenPaymentModal }) {
         )}
       </div>
 
-      {/* Action Button: Create Programme ONLY on main Courses & Intakes page, otherwise Record Payment */}
-      <div className="drop-wrap">
-        {(location.pathname === '/admin/academic' || location.pathname === '/academic' || location.pathname === '/manager/courses') ? (
+      {/* Action Button: Create Programme ONLY on main Courses & Intakes page */}
+      {(location.pathname === '/admin/academic' || location.pathname === '/academic' || location.pathname === '/manager/courses') && (
+        <div className="drop-wrap">
           <button
             type="button"
             className="btn or"
@@ -194,20 +194,8 @@ export default function BentoHeader({ onOpenPaymentModal }) {
             </svg>
             Create Programme
           </button>
-        ) : (
-          <Link
-            to="/admin/finance"
-            className="btn or"
-            style={{ textDecoration: 'none', background: '#F26B25', color: '#FFFFFF', fontWeight: 800, borderRadius: 14, padding: '9px 18px', display: 'flex', alignItems: 'center', gap: 6, boxShadow: '0 8px 20px -6px rgba(242, 107, 37, 0.5)' }}
-            onClick={onOpenPaymentModal}
-          >
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round">
-              <path d="M12 5v14M5 12h14" />
-            </svg>
-            Record Payment
-          </Link>
-        )}
-      </div>
+        </div>
+      )}
 
       {/* Notifications Button */}
       <div className="drop-wrap">

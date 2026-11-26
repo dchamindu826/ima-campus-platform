@@ -113,7 +113,7 @@ html[data-theme="bento"] body {
 }
 
 /* --- ZERO BLUR & REMOVE MUDDY BLUR ORBS --- */
-html[data-theme="bento"] [class*="backdrop-blur"] {
+html[data-theme="bento"] [class*="backdrop-blur"]:not(.modal-backdrop):not([class*="fixed inset-0"]) {
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
 }
@@ -204,7 +204,7 @@ html[data-theme="bento"] aside nav button.active {
   [class*="bg-[#0B101E]"], [class*="bg-[#0b141a]"], [class*="bg-[#020603]"],
   [class*="bg-[#010804]"], [class*="bg-white/5"], [class*="bg-white/10"],
   [class*="bg-white/15"], [class*="bg-white/20"], [class*="bg-black/20"],
-  [class*="bg-black/40"], [class*="bg-black/60"], [class*="bg-black/80"]):not(button):not(a):not([class*="btn"]):not([class*="badge"]):not(.sm48-dark-sidebar):not(.sm48-dark-sidebar *):not(.dark-preserve):not(.dark-preserve *):not(.bento-hero-tile):not(.bento-hero-tile *) {
+  [class*="bg-black/40"], [class*="bg-black/60"], [class*="bg-black/80"]):not(button):not(a):not([class*="btn"]):not([class*="badge"]):not(.sm48-dark-sidebar):not(.sm48-dark-sidebar *):not(.dark-preserve):not(.dark-preserve *):not(.bento-hero-tile):not(.bento-hero-tile *):not([class*="fixed inset-0"]):not(.modal-backdrop) {
   background-color: var(--tile) !important;
   background-image: none !important;
   box-shadow: var(--tile-shadow) !important;
@@ -212,10 +212,19 @@ html[data-theme="bento"] aside nav button.active {
 
 /* 3. Inset boxes (nested inside cards, inputs, manager boxes, stat containers) */
 :is(html[data-theme="bento"]:not(.dark), html[data-theme="light"], :root[data-theme="light"]) :is([class*="bg-slate-950"], [class*="bg-black/30"], [class*="bg-black/50"],
-  input:not([type="checkbox"]):not([type="radio"]), select, textarea):not(.sm48-dark-sidebar):not(.sm48-dark-sidebar *):not(.bento-hero-tile):not(.bento-hero-tile *):not(.bento-programme-banner):not(.bento-programme-banner *):not(.dark-preserve):not(.dark-preserve *) {
+  input:not([type="checkbox"]):not([type="radio"]), select, textarea):not(.sm48-dark-sidebar):not(.sm48-dark-sidebar *):not(.bento-hero-tile):not(.bento-hero-tile *):not(.bento-programme-banner):not(.bento-programme-banner *):not(.dark-preserve):not(.dark-preserve *):not([class*="fixed inset-0"]):not(.modal-backdrop) {
   background-color: var(--inset) !important;
   background-image: none !important;
   border-color: var(--line) !important;
+}
+
+/* --- UNIVERSAL MODAL / POPUP BACKDROP SHADING --- */
+.modal-backdrop,
+div[class*="fixed"][class*="inset-0"][class*="bg-black"],
+div[class*="fixed"][class*="inset-0"][class*="bg-slate-950"] {
+  background-color: rgba(15, 23, 42, 0.70) !important;
+  backdrop-filter: blur(5px) !important;
+  -webkit-backdrop-filter: blur(5px) !important;
 }
 
 /* 4. Stat metric boxes in light mode */

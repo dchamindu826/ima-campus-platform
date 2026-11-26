@@ -2,7 +2,7 @@ import React from 'react';
 import ManagerCampaignStats from './ManagerCampaignStats';
 import StaffCampaignExecution from './StaffCampaignExecution';
 
-export default function CallCampaignModule({ loggedInUser, filters, setActiveMode, setSelectedLead, forceStatsView, redirectLead }) {
+export default function CallCampaignModule({ loggedInUser, filters, setActiveMode, setSelectedLead, forceStatsView, redirectLead, ghostStaffId, ghostStaffName, forceStaffView }) {
     
     // 1. Role eka ganna logic eka (poddak thawath strong kara)
     let rawRole = '';
@@ -24,10 +24,11 @@ export default function CallCampaignModule({ loggedInUser, filters, setActiveMod
     const managerRoles = ['SYSTEM_ADMIN', 'DIRECTOR', 'MANAGER', 'SUPER', 'ASS_MANAGER'];
     const isManager = managerRoles.includes(userRole);
 
+    const showStats = forceStatsView || (isManager && !forceStaffView && !ghostStaffId);
+
     return (
         <div className="h-full w-full overflow-y-auto custom-scrollbar p-2 relative">
-            
-            {(isManager || forceStatsView) ? (
+            {showStats ? (
                 <ManagerCampaignStats filters={filters} isManager={isManager} />
             ) : (
                 <StaffCampaignExecution 
@@ -35,6 +36,8 @@ export default function CallCampaignModule({ loggedInUser, filters, setActiveMod
                     setActiveMode={setActiveMode} 
                     setSelectedLead={setSelectedLead} 
                     redirectLead={redirectLead}
+                    ghostStaffId={ghostStaffId}
+                    ghostStaffName={ghostStaffName}
                 />
             )}
         </div>

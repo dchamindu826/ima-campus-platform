@@ -11,6 +11,7 @@ import InboundMissedCallsReportModal from '../../common/InboundMissedCallsReport
 import CallPermissionsWidget from '../../common/CallPermissionsWidget';
 import BlockedListModal from '../../common/BlockedListModal';
 import { useCall } from '../../../contexts/CallContext';
+import { getAvatarColor, getInitials, formatChatTime } from '../../../utils/crmUiHelpers';
 
 export default function AfterSeminarContactSidebar({ activeMode, selectedLead, setSelectedLead, filters, onRedirectToCampaign }) {
   const { socket } = useCall?.() || {};
@@ -18,6 +19,11 @@ export default function AfterSeminarContactSidebar({ activeMode, selectedLead, s
   const userRole = rawRole.toUpperCase().replace(' ', '_');
   const isManager = ['SYSTEM_ADMIN', 'DIRECTOR', 'MANAGER', 'SUPER', 'ASS_MANAGER'].includes(userRole);
   const currentUserId = JSON.parse(localStorage.getItem('user'))?.id;
+  const rawUser = JSON.parse(localStorage.getItem('user') || '{}');
+  const userDisplayName = `${rawUser?.firstName || 'Staff'} ${rawUser?.lastName || ''}`.trim() || 'Staff';
+  const userInitials = getInitials(userDisplayName, rawUser?.phone);
+  const userAvatarColor = getAvatarColor(userDisplayName);
+  const [isRefreshing, setIsRefreshing] = useState(false);
 
   const location = useLocation();
   const initialParams = useMemo(() => new URLSearchParams(location.search), [location.search]);
@@ -170,6 +176,7 @@ export default function AfterSeminarContactSidebar({ activeMode, selectedLead, s
 
   // 🔥 UPDATE: Pagination variables (fetchPage, fetchLimit) api call ekata yawanawa 🔥
   const fetchLeads = async (showLoading = true, fetchPage = 1, fetchLimit = 50) => {
+      setIsRefreshing(true);
     if (showLoading) setLoading(true);
     try {
         const token = localStorage.getItem('token');
@@ -721,297 +728,386 @@ export default function AfterSeminarContactSidebar({ activeMode, selectedLead, s
   const displayedLeads = filteredLeads;
 
   return (
-    <div className="w-[380px] xl:w-[440px] bg-[#1a2430] rounded-2xl flex flex-col overflow-hidden shrink-0 border border-white/10 shadow-xl relative">
-      {checkedLeads.length > 0 ? (
-        <div className="p-3.5 bg-[#082015] border-b border-emerald-500/40 flex flex-col gap-2.5 relative z-30 shadow-lg">
-          <div className="flex justify-between items-center text-white">
-            <span className="font-bold text-xs text-emerald-300 flex items-center gap-1.5">
-              <FaCheckSquare className="text-emerald-400" /> {checkedLeads.length} Lead{checkedLeads.length > 1 ? 's' : ''} Selected
-            </span>
-            <div className="flex items-center gap-1.5">
-              <button 
-                onClick={handleSelectAll} 
-                title="Select All" 
-                className="px-2 py-1 bg-white/10 hover:bg-white/20 rounded-md text-white text-[10px] font-bold transition-all flex items-center gap-1"
-              >
-                <FaCheckSquare size={10} /> Select All
-              </button>
-              <button 
-                onClick={() => setCheckedLeads([])} 
-                title="Clear Selection"
-                className="p-1 bg-white/10 hover:bg-red-500/80 rounded-md text-white/80 hover:text-white transition-all"
-              >
-                <FaTimes size={12} />
-              </button>
+    <div className="w-[300px] lg:w-[320px] xl:w-[340px] h-full bg-white dark:bg-slate-900/80 backdrop-blur-xl rounded-2xl flex flex-col shrink-0 overflow-hidden border border-slate-200 dark:border-white/10 shadow-xl relative select-none transition-colors">
+      
+      {/* 1. TOP HEADER (User Profile + Actions) */}
+      <div className="p-3 flex items-center justify-between border-b border-slate-200 dark:border-white/10 bg-slate-50/90 dark:bg-slate-900/90 shrink-0">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className={`w-9 h-9 rounded-xl ${userAvatarColor.bg} ${userAvatarColor.text} flex items-center justify-center font-bold text-xs shrink-0 shadow-md border ${userAvatarColor.border}`}>
+            {userInitials}
+          </div>
+          <div className="min-w-0">
+            <h3 className="text-xs font-bold text-slate-900 dark:text-white truncate leading-tight flex items-center gap-1.5">
+              <span className="truncate">{userDisplayName}</span>
+              {totalUnread > 0 && (
+                <span title={`${totalUnread} unread messages`} className="shrink-0 text-[10px] font-black bg-red-500 text-white rounded-full px-1.5 shadow-xs">
+                  {totalUnread > 999 ? '999+' : totalUnread}
+                </span>
+              )}
+            </h3>
+            <div className="flex items-center gap-1.5 mt-0.5">
+              <span className="w-2 h-2 rounded-full bg-emerald-400 shrink-0 animate-pulse"></span>
+              <span className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                Online • {isManager ? (rawRole || 'Manager') : (rawRole || 'Staff')}
+              </span>
             </div>
           </div>
+        </div>
 
-          <div className="flex items-center gap-1.5 flex-wrap">
-             <button 
-               onClick={() => handleBulkAction('MARK_READ')} 
-               title="Mark as Read" 
-               className="p-1.5 bg-white/10 hover:bg-white/20 rounded-lg text-white text-xs transition-all"
-             >
-               <FaEnvelopeOpenText size={12} />
-             </button>
-             <button 
-               onClick={() => handleBulkAction('MARK_UNREAD')} 
-               title="Mark as Unread" 
-               className="p-1.5 bg-white/10 hover:bg-white/20 rounded-lg text-white text-xs transition-all"
-             >
-               <FaEnvelope size={12} />
-             </button>
+        {/* Action Icons */}
+        <div className="flex items-center gap-1 shrink-0">
+          <button 
+            type="button"
+            onClick={() => setShowPermissionsModal(true)} 
+            title="Call Permissions & Headset"
+            className="p-2 rounded-xl text-slate-600 hover:text-slate-900 hover:bg-slate-200/60 border border-slate-200 dark:text-slate-400 dark:hover:text-white dark:hover:bg-white/10 dark:border-white/5 transition-all"
+          >
+            <FaHeadset size={13} />
+          </button>
+          <button 
+            type="button"
+            onClick={() => setShowReportModal(true)} 
+            title="CRM Analytics Report"
+            className="p-2 rounded-xl text-slate-600 hover:text-slate-900 hover:bg-slate-200/60 border border-slate-200 dark:text-slate-400 dark:hover:text-white dark:hover:bg-white/10 dark:border-white/5 transition-all"
+          >
+            <FaChartBar size={13} />
+          </button>
+          <button 
+            type="button"
+            onClick={() => setCallHistoryMode(!callHistoryMode)} 
+            title={callHistoryMode ? "Switch to Contacts" : "Switch to Call History"}
+            className={`p-2 rounded-xl border transition-all ${
+              callHistoryMode 
+                ? 'bg-indigo-600 text-white border-indigo-500 shadow-md shadow-indigo-600/30' 
+                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/60 border-slate-200 dark:text-slate-400 dark:hover:text-white dark:hover:bg-white/10 dark:border-white/5'
+            }`}
+          >
+            <FaHistory size={13} />
+          </button>
+          <button 
+            type="button"
+            onClick={() => setShowImportModal(true)} 
+            title="Add Lead / Import CSV"
+            className="p-2 rounded-xl text-slate-600 hover:text-slate-900 hover:bg-slate-200/60 border border-slate-200 dark:text-slate-400 dark:hover:text-white dark:hover:bg-white/10 dark:border-white/5 transition-all"
+          >
+            <FaUserPlus size={13} />
+          </button>
+          {blockedCount > 0 && (
+            <button 
+              type="button"
+              onClick={() => setShowBlockedModal(true)} 
+              title="Blocked Numbers"
+              className="p-1.5 text-rose-500 hover:bg-rose-500/10 border border-rose-500/30 rounded-xl transition-all relative"
+            >
+              <FaBan size={12} />
+              <span className="absolute -top-1 -right-1 bg-rose-500 text-white text-[8px] font-black w-3.5 h-3.5 rounded-full flex items-center justify-center">
+                {blockedCount}
+              </span>
+            </button>
+          )}
+        </div>
+      </div>
 
-             <button 
-               onClick={() => handleBulkAction('CONVERT_TO_NEW_INQ')} 
-               title="Convert Selected to New Inquiry (Moves assigned leads to New Inquiry Call Campaign)" 
-               className="px-2 py-1.5 bg-emerald-600/80 hover:bg-emerald-500 text-white rounded-lg text-[11px] font-bold flex items-center gap-1 shadow transition-all"
-             >
-               <FaExchangeAlt size={10} /> To New Inq
-             </button>
-             <button 
-               onClick={() => handleBulkAction('CONVERT_TO_OPEN_SEM')} 
-               title="Convert Selected to Open Seminar (Moves assigned leads to Open Seminar Call Campaign)" 
-               className="px-2 py-1.5 bg-cyan-600/80 hover:bg-cyan-500 text-white rounded-lg text-[11px] font-bold flex items-center gap-1 shadow transition-all"
-             >
-               <FaExchangeAlt size={10} /> To Open Sem
-             </button>
+      {/* 2. SEARCH INPUT */}
+      <div className="px-2.5 pt-2 pb-1.5 shrink-0">
+        <div className="relative flex items-center">
+          <FaSearch className="absolute left-3 text-slate-400 pointer-events-none" size={12} />
+          <input 
+            type="text" 
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder={callHistoryMode ? "Search calls by number, name..." : "Search contacts..."} 
+            className="w-full bg-slate-100 border border-slate-200 text-slate-900 placeholder-slate-400 focus:border-emerald-500/60 dark:bg-slate-800/60 dark:border-white/10 dark:text-white dark:placeholder-slate-500 rounded-xl py-2 pl-9 pr-8 text-xs outline-none transition-all shadow-inner"
+          />
+          {searchQuery && (
+            <button 
+              type="button"
+              onClick={() => { setSearchQuery(''); setDebouncedSearchQuery(''); }}
+              className="absolute right-2.5 text-slate-400 hover:text-slate-600 dark:hover:text-white cursor-pointer"
+            >
+              <FaTimes size={11} />
+            </button>
+          )}
+        </div>
+      </div>
 
-             <button 
-               onClick={handleHandOverToCallCenter} 
-               title="Allocate / Handover to Call Center" 
-               className="px-2.5 py-1.5 bg-orange-600/80 hover:bg-orange-500 text-white rounded-lg text-[11px] font-bold flex items-center gap-1.5 shadow transition-all"
-             >
-               <FaHeadset size={11} /> Call Center
-             </button>
-
-             {isManager && (
-                <>
-                   <button 
-                     onClick={handleOpenAssignModal} 
-                     title="Open Bulk Assign Modal" 
-                     className="px-2.5 py-1.5 bg-blue-600/80 hover:bg-blue-500 text-white rounded-lg text-[11px] font-bold flex items-center gap-1.5 shadow transition-all"
-                   >
-                      <FaUserPlus size={11} /> Bulk Modal
-                   </button>
-                   <button 
-                     onClick={() => handleBulkAction('UNASSIGN')} 
-                     title="Unassign Leads" 
-                     className="p-1.5 bg-red-500/20 hover:bg-red-500 rounded-lg text-red-300 hover:text-white text-xs transition-all"
-                   >
-                     <FaUserMinus size={12} />
-                   </button>
-                </>
-             )}
+      {/* 3. TABS & FILTERS */}
+      {!callHistoryMode ? (
+        <div className="px-2.5 pb-2 pt-0.5 space-y-1.5 shrink-0">
+          {/* Main 4 Tabs */}
+          <div className="flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800/50 rounded-xl border border-slate-200 dark:border-white/5">
+            {tabs.map(tab => {
+              const isActive = (tab.id === 'NEW_INQ' && (activeTab === 'NEW' || activeTab === 'NEW_INQ')) || activeTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setActiveTab(tab.id)}
+                  className={`flex-1 py-1.5 px-2 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-1 relative cursor-pointer ${
+                    isActive
+                      ? 'bg-emerald-500 text-slate-950 shadow-md shadow-emerald-500/20'
+                      : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-200/50 dark:hover:bg-white/5'
+                  }`}
+                >
+                  <span>{tab.label}</span>
+                  {tab.total > 0 && (
+                    <span className={`text-[10px] rounded-full px-1.5 font-black ${isActive ? 'bg-slate-950/15 text-slate-950' : 'bg-slate-200 dark:bg-white/10 text-slate-600 dark:text-slate-300'}`}>
+                      {tab.total}
+                    </span>
+                  )}
+                  {tab.unread > 0 && (
+                    <span className="absolute -top-1 -right-1 bg-red-500 text-white text-[9px] font-black px-1.5 py-0.2 rounded-full shadow-xs">
+                      {tab.unread}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
           </div>
 
-          {/* Quick Staff Assign & Batch Allocation for Selected Leads */}
-          {isManager && (
-            <div className="grid grid-cols-2 gap-2 pt-1 border-t border-emerald-500/20">
-              <div className="w-full">
-                <CustomSelect 
-                    value={quickAssignStaffId}
-                    onChange={(e) => {
-                        const staffVal = e.target.value;
-                        setQuickAssignStaffId(staffVal);
-                        if (staffVal) {
-                            handleBulkAction('ASSIGN', staffVal);
-                        }
-                    }}
-                    className="w-full text-xs"
-                    placeholder="Assign to Staff..."
-                    options={[
-                        { value: '', label: 'Assign to Coordinator...' },
-                        ...coordinators.filter(c => c).map(c => ({
-                            value: c.id, 
-                            label: <div className="flex items-center gap-1 text-[11px]">{c.firstName} <BusinessBadge businessType={c.businessType} role={c.role} /></div>
-                        }))
-                    ]}
-                />
-              </div>
+          {/* Sub-tabs for NEW (Open Sem vs New Inq) */}
+          {(activeTab === 'NEW' || activeTab === 'NEW_INQ') && (
+            <div className="flex items-center gap-1 p-1 bg-slate-100/70 dark:bg-slate-800/30 rounded-xl border border-slate-200/70 dark:border-white/5">
+              <button
+                type="button"
+                onClick={() => setNewSubTab('OPEN_SEMINAR')}
+                className={`flex-1 py-1 px-2 rounded-lg text-[11px] font-bold transition-all flex items-center justify-center gap-1.5 relative cursor-pointer ${
+                  newSubTab === 'OPEN_SEMINAR'
+                    ? 'bg-purple-600 text-white shadow-sm'
+                    : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
+                }`}
+              >
+                <FaBullhorn size={10} /> Open Sem ({subTabStats.OPEN_SEMINAR.total})
+                {subTabStats.OPEN_SEMINAR.unread > 0 && (
+                  <span className="bg-red-500 text-white text-[9px] px-1 rounded-full font-bold">
+                    {subTabStats.OPEN_SEMINAR.unread}
+                  </span>
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={() => setNewSubTab('NEW_INQ')}
+                className={`flex-1 py-1 px-2 rounded-lg text-[11px] font-bold transition-all flex items-center justify-center gap-1.5 relative cursor-pointer ${
+                  newSubTab === 'NEW_INQ'
+                    ? 'bg-blue-600 text-white shadow-sm'
+                    : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
+                }`}
+              >
+                <FaCommentDots size={10} /> New Inq ({subTabStats.NEW_INQ.total})
+                {subTabStats.NEW_INQ.unread > 0 && (
+                  <span className="bg-red-500 text-white text-[9px] px-1 rounded-full font-bold">
+                    {subTabStats.NEW_INQ.unread}
+                  </span>
+                )}
+              </button>
+            </div>
+          )}
 
-              <div>
+          {/* Unassigned Only toggle in ALL */}
+          {activeTab === 'ALL' && (
+            <div className="flex justify-between items-center px-2 py-1 bg-slate-100/70 dark:bg-slate-800/30 rounded-xl border border-slate-200/70 dark:border-white/5">
+              <span className="text-[11px] font-bold text-slate-700 dark:text-slate-300">Unassigned Only</span>
+              <label className="relative inline-flex items-center cursor-pointer">
+                <input type="checkbox" className="sr-only peer" checked={unassignedOnlyFilter} onChange={(e) => setUnassignedOnlyFilter(e.target.checked)} />
+                <div className="w-8 h-4 bg-slate-300 dark:bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:bg-emerald-500"></div>
+              </label>
+            </div>
+          )}
+
+          {/* Assigned tab filters */}
+          {activeTab === 'ASSIGNED' && (
+            <div className="flex flex-col gap-1.5 pt-0.5">
+              <div className="flex gap-1.5">
+                <CustomSelect 
+                  value={staffFilter}
+                  onChange={e => setStaffFilter(e.target.value)} 
+                  className="flex-[1.5]"
+                  placeholder="All Staff"
+                  options={[
+                    { value: '', label: 'All Staff' },
+                    ...coordinators.filter(c => c).map(c => ({
+                      value: c.id, 
+                      label: <div className="flex items-center gap-1.5">{c.firstName} <BusinessBadge businessType={c.businessType} role={c.role} /></div>
+                    }))
+                  ]}
+                />
                 <select 
-                    value=""
-                    onChange={(e) => {
-                        const targetBatch = e.target.value;
-                        if (targetBatch) {
-                            handleBulkAction('ASSIGN_BATCH', null, null, targetBatch);
-                        }
-                    }}
-                    className="w-full bg-[#0f172a] border border-slate-700 hover:border-emerald-500 text-slate-300 rounded-xl p-2 text-xs outline-none focus:border-emerald-500 font-medium transition-colors"
+                  value={assignedInqFilter} 
+                  onChange={(e) => setAssignedInqFilter(e.target.value)}
+                  className="flex-1 bg-white dark:bg-slate-800 border border-slate-200 dark:border-white/10 rounded-xl p-1.5 text-xs text-slate-800 dark:text-slate-200 outline-none"
                 >
-                    <option value="">Allocate to Batch...</option>
-                    {displayBatches.map(b => (
-                        <option key={b.id} value={b.id}>{b.name}</option>
-                    ))}
+                  <option value="">All Types</option>
+                  <option value="OPEN_SEMINAR">Open Sem</option>
+                  <option value="NEW_INQ">New Inq</option>
                 </select>
               </div>
             </div>
           )}
         </div>
       ) : (
-        <div className="p-5 bg-[#121a24] border-b border-white/5">
-          <div className="flex justify-between items-center mb-5">
-            <h3 className="text-lg font-black text-slate-200 tracking-wider uppercase flex items-center gap-2">
-              {callHistoryMode ? (
-                <>
-                  <FaHistory className="text-indigo-400" /> CALL HISTORY
-                </>
-              ) : (
-                'Contacts'
-              )}
-            </h3>
-            <div className="flex gap-2">
-                <button 
-                  onClick={() => setShowReportModal(true)} 
-                  title="CRM Call & Permission Analytics Report"
-                  className="p-2.5 rounded-lg border transition-all bg-emerald-600/20 text-emerald-400 hover:bg-emerald-600 hover:text-white border-emerald-500/30"
-                >
-                  <FaChartBar size={16}/>
-                </button>
-                <button 
-                  onClick={() => setShowBlockedModal(true)} 
-                  title="Blocked Numbers List"
-                  className="p-2.5 rounded-lg border transition-all bg-rose-600/20 text-rose-400 hover:bg-rose-600 hover:text-white border-rose-500/30 relative shadow-sm"
-                >
-                  <FaBan size={16}/>
-                  {blockedCount > 0 && (
-                    <span className="absolute -top-1 -right-1 bg-rose-500 text-white text-[9px] font-black w-4 h-4 rounded-full flex items-center justify-center shadow">
-                      {blockedCount}
-                    </span>
-                  )}
-                </button>
-                <button 
-                  onClick={() => setCallHistoryMode(!callHistoryMode)} 
-                  title={callHistoryMode ? "Switch to Contacts" : "Switch to Call History"}
-                  className={`p-2.5 rounded-lg border transition-all ${
-                    callHistoryMode 
-                      ? 'bg-indigo-600 text-white border-indigo-500 shadow-md shadow-indigo-600/30' 
-                      : 'bg-indigo-600/20 text-indigo-400 hover:bg-indigo-600 hover:text-white border-indigo-500/30'
-                  }`}
-                >
-                  <FaHistory size={16}/>
-                </button>
-                <button onClick={() => setShowImportModal(true)} className="p-2.5 bg-blue-600/20 text-blue-400 hover:bg-blue-600 hover:text-white rounded-lg border border-blue-500/30 transition-all"><FaFileImport size={16}/></button>
-              
-              {isManager && (
-                 <button onClick={handleOpenAssignModal} className="p-2.5 bg-emerald-600/20 text-emerald-400 hover:bg-emerald-600 hover:text-white rounded-lg border border-emerald-500/30 transition-all"><FaUserPlus size={16}/></button>
-              )}
+        /* Call History Tabs */
+        <div className="px-2.5 pb-2 pt-0.5 space-y-1.5 shrink-0">
+          <div className="flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800/50 rounded-xl border border-slate-200 dark:border-white/5">
+            {callTabs.map(tab => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setActiveCallTab(tab.id)}
+                className={`flex-1 py-1 px-1 rounded-lg text-[11px] font-bold transition-all flex flex-col items-center justify-center cursor-pointer ${
+                  activeCallTab === tab.id
+                    ? 'bg-indigo-600 text-white shadow-sm'
+                    : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
+                }`}
+              >
+                <span>{tab.label}</span>
+                <span className="text-[9px] opacity-75">{tab.count ?? 0}</span>
+              </button>
+            ))}
+          </div>
+
+          {availableBatches.length > 0 && (
+            <select
+              value={callBatchFilter}
+              onChange={(e) => setCallBatchFilter(e.target.value)}
+              className="w-full bg-slate-100 dark:bg-slate-800/60 border border-slate-200 dark:border-white/10 text-slate-800 dark:text-slate-200 text-xs rounded-xl p-1.5 outline-none font-medium"
+            >
+              <option value="">All Batches</option>
+              {availableBatches.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
+            </select>
+          )}
+        </div>
+      )}
+
+      {/* 4. BULK ACTIONS BAR (When leads are checked) */}
+      {checkedLeads.length > 0 && (
+        <div className="p-2.5 mx-2 mb-2 bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-300 dark:border-emerald-500/30 rounded-xl space-y-2 shrink-0 shadow-sm animate-fade-in">
+          <div className="flex items-center justify-between text-xs">
+            <span className="font-bold text-emerald-800 dark:text-emerald-300 flex items-center gap-1">
+              <FaCheckSquare className="text-emerald-600 dark:text-emerald-400" /> {checkedLeads.length} Selected
+            </span>
+            <div className="flex items-center gap-1.5">
+              <button 
+                type="button"
+                onClick={handleSelectAll} 
+                className="font-bold text-emerald-700 dark:text-emerald-400 hover:underline text-[11px]"
+              >
+                All
+              </button>
+              <span className="text-slate-300 dark:text-white/20">•</span>
+              <button 
+                type="button"
+                onClick={() => setCheckedLeads([])} 
+                className="font-bold text-slate-500 hover:text-rose-500 text-[11px]"
+              >
+                Clear
+              </button>
             </div>
           </div>
-          
-          <div className="relative mb-4">
-            <FaSearch className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500" />
-            <input 
-              type="text" 
-              value={searchQuery} 
-              onChange={(e) => setSearchQuery(e.target.value)} 
-              placeholder={callHistoryMode ? "Search calls by number, name..." : "Search loaded leads..."} 
-              className="w-full bg-[#0f172a] border border-slate-700 rounded-xl py-2.5 pl-10 pr-4 text-base text-slate-200 focus:outline-none focus:border-emerald-600 shadow-inner" 
-            />
-          </div>
-          
-          <div className="flex justify-between items-center bg-[#0f172a] p-1 rounded-xl border border-slate-800 gap-1">
-            {callHistoryMode ? (
-              callTabs.map(tab => (
-                <button key={tab.id} onClick={() => setActiveCallTab(tab.id)} className={`relative flex-1 flex flex-col items-center justify-center py-1.5 rounded-lg transition-all ${activeCallTab === tab.id ? 'bg-indigo-600 text-white shadow-md' : 'text-slate-500 hover:text-slate-300'}`}>
-                  <span className="text-[11px] font-bold tracking-widest uppercase">{tab.label}</span>
-                  <span className="text-[9px] font-medium opacity-70 mt-0.5">Total: {tab.count ?? 0}</span>
+
+          <div className="flex items-center gap-1 flex-wrap">
+            <button 
+              type="button"
+              onClick={() => handleBulkAction('MARK_READ')} 
+              title="Mark as Read" 
+              className="p-1.5 bg-white hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-700 rounded-lg text-slate-700 dark:text-slate-200 text-xs border border-slate-200 dark:border-white/10 transition-all shadow-2xs"
+            >
+              <FaEnvelopeOpenText size={11} />
+            </button>
+            <button 
+              type="button"
+              onClick={() => handleBulkAction('MARK_UNREAD')} 
+              title="Mark as Unread" 
+              className="p-1.5 bg-white hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-700 rounded-lg text-slate-700 dark:text-slate-200 text-xs border border-slate-200 dark:border-white/10 transition-all shadow-2xs"
+            >
+              <FaEnvelope size={11} />
+            </button>
+            <button 
+              type="button"
+              onClick={() => handleBulkAction('CONVERT_TO_NEW_INQ')} 
+              title="Convert to New Inquiry" 
+              className="px-2 py-1 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-[10px] font-bold flex items-center gap-1 shadow-2xs transition-all"
+            >
+              <FaExchangeAlt size={9} /> To New Inq
+            </button>
+            <button 
+              type="button"
+              onClick={() => handleBulkAction('CONVERT_TO_OPEN_SEM')} 
+              title="Convert to Open Seminar" 
+              className="px-2 py-1 bg-cyan-600 hover:bg-cyan-500 text-white rounded-lg text-[10px] font-bold flex items-center gap-1 shadow-2xs transition-all"
+            >
+              <FaExchangeAlt size={9} /> To Open Sem
+            </button>
+            <button 
+              type="button"
+              onClick={handleHandOverToCallCenter} 
+              title="Allocate to Call Center" 
+              className="px-2 py-1 bg-orange-600 hover:bg-orange-500 text-white rounded-lg text-[10px] font-bold flex items-center gap-1 shadow-2xs transition-all"
+            >
+              <FaHeadset size={10} /> Call Center
+            </button>
+
+            {isManager && (
+              <>
+                <button 
+                  type="button"
+                  onClick={handleOpenAssignModal} 
+                  title="Bulk Assign Modal" 
+                  className="px-2 py-1 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-[10px] font-bold flex items-center gap-1 shadow-2xs transition-all"
+                >
+                  <FaUserPlus size={10} /> Bulk Modal
                 </button>
-              ))
-            ) : (
-              tabs.map(tab => (
-                <button key={tab.id} onClick={() => setActiveTab(tab.id)} className={`relative flex-1 flex flex-col items-center justify-center py-1.5 rounded-lg transition-all ${activeTab === tab.id ? 'bg-emerald-600 text-white shadow-md' : 'text-slate-500 hover:text-slate-300'}`}>
-                  <span className="text-[10px] font-bold tracking-widest uppercase">{tab.label}</span>
-                  <span className="text-[9px] font-medium opacity-60 mt-0.5">Total: {tab.total || 0}</span>
-                  {tab.unread > 0 && <span className="absolute -top-2 -right-1 bg-red-500 text-white text-[9px] px-1.5 py-0.5 rounded-full shadow-md">{tab.unread}</span>}
+                <button 
+                  type="button"
+                  onClick={() => handleBulkAction('UNASSIGN')} 
+                  title="Unassign Leads" 
+                  className="p-1.5 bg-rose-500/10 hover:bg-rose-500 text-rose-600 hover:text-white dark:text-rose-300 rounded-lg text-xs border border-rose-300 dark:border-rose-500/30 transition-all shadow-2xs"
+                >
+                  <FaUserMinus size={11} />
                 </button>
-              ))
+              </>
             )}
           </div>
 
-          {!callHistoryMode && (activeTab === 'NEW' || activeTab === 'NEW_INQ') && (
-             <div className="flex gap-2 mt-3 bg-[#0f172a] p-1.5 rounded-xl border border-slate-800">
-                <button 
-                  onClick={() => setNewSubTab('OPEN_SEMINAR')} 
-                  className={`relative flex-1 flex justify-center items-center gap-2 py-2 text-[10px] font-bold uppercase tracking-wider rounded-lg transition-all ${newSubTab === 'OPEN_SEMINAR' ? 'bg-purple-600 text-white shadow-md' : 'text-slate-500 hover:text-slate-300 hover:bg-white/5'}`}
-                >
-                  <FaBullhorn size={12}/> Open Sem ({subTabStats.OPEN_SEMINAR.total})
-                  {subTabStats.OPEN_SEMINAR.unread > 0 && (
-                      <span className="absolute -top-2 -right-1 bg-red-500 text-white text-[9px] px-1.5 py-0.5 rounded-full shadow-md">{subTabStats.OPEN_SEMINAR.unread}</span>
-                  )}
-                </button>
-                <button 
-                  onClick={() => setNewSubTab('NEW_INQ')} 
-                  className={`relative flex-1 flex justify-center items-center gap-2 py-2 text-[10px] font-bold uppercase tracking-wider rounded-lg transition-all ${newSubTab === 'NEW_INQ' ? 'bg-blue-600 text-white shadow-md' : 'text-slate-500 hover:text-slate-300 hover:bg-white/5'}`}
-                >
-                  <FaCommentDots size={12}/> New Inq ({subTabStats.NEW_INQ.total})
-                  {subTabStats.NEW_INQ.unread > 0 && (
-                      <span className="absolute -top-2 -right-1 bg-red-500 text-white text-[9px] px-1.5 py-0.5 rounded-full shadow-md">{subTabStats.NEW_INQ.unread}</span>
-                  )}
-                </button>
-             </div>
-          )}
-
-          {!callHistoryMode && activeTab === 'ALL' && (
-            <div className="flex justify-between items-center bg-[#0f172a] p-2 rounded-xl border border-slate-800 mt-3">
-               <span className="text-slate-300 text-[10px] font-bold uppercase tracking-wider pl-2">Unassigned Only</span>
-               <label className="relative inline-flex items-center cursor-pointer">
-                 <input type="checkbox" className="sr-only peer" checked={unassignedOnlyFilter} onChange={(e) => setUnassignedOnlyFilter(e.target.checked)} />
-                 <div className="w-8 h-4 bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:bg-emerald-500"></div>
-               </label>
-            </div>
-          )}
-
-          {!callHistoryMode && activeTab === 'ASSIGNED' && (
-            <div className="flex flex-col gap-2 mt-4">
-              <div className="flex gap-2">
+          {/* Quick Staff Assign & Batch Allocation for Selected Leads */}
+          {isManager && (
+            <div className="grid grid-cols-2 gap-1.5 pt-1 border-t border-emerald-300/60 dark:border-emerald-500/20">
+              <div className="w-full">
                 <CustomSelect 
-                  value={staffFilter}
-                  onChange={e=>setStaffFilter(e.target.value)} 
-                  className="flex-[1.5]"
-                  placeholder="All Staff"
+                  value={quickAssignStaffId}
+                  onChange={(e) => {
+                    const staffVal = e.target.value;
+                    setQuickAssignStaffId(staffVal);
+                    if (staffVal) {
+                      handleBulkAction('ASSIGN', staffVal);
+                    }
+                  }}
+                  className="w-full text-xs"
+                  placeholder="Assign to Staff..."
                   options={[
-                      { value: '', label: 'All Staff' },
-                      ...coordinators.filter(c => c).map(c => ({
-                          value: c.id, 
-                          label: <div className="flex items-center gap-1.5">{c.firstName} <BusinessBadge businessType={c.businessType} role={c.role} /></div>
-                      }))
+                    { value: '', label: 'Assign to Staff...' },
+                    ...coordinators.filter(c => c).map(c => ({
+                      value: c.id, 
+                      label: <div className="flex items-center gap-1 text-[11px]">{c.firstName} <BusinessBadge businessType={c.businessType} role={c.role} /></div>
+                    }))
                   ]}
                 />
-                
-                <select onChange={e=>setAssignedInqFilter(e.target.value)} value={assignedInqFilter} className="flex-1 bg-[#0f172a] text-slate-300 text-[10px] font-bold uppercase rounded-lg px-2 py-2 border border-slate-700 outline-none">
-                  <option value="">All Types</option>
-                  <option value="OPEN_SEMINAR">Open Seminar</option>
-                  <option value="NEW_INQ">New Inquiry</option>
-                </select>
-                
-                <select onChange={e=>setGroupFilter(e.target.value)} value={groupFilter} className="flex-1 bg-[#0f172a] text-slate-300 text-[10px] font-bold uppercase rounded-lg px-2 py-2 border border-slate-700 outline-none">
-                  <option value="">Group</option>
-                  <option value="FULL">Full Payment</option>
-                  <option value="MONTHLY">Monthly</option>
-                  <option value="INSTALLMENT">Installment</option>
-                  <option value="NOT_DECIDED">Not Decided</option>
-                </select>
               </div>
 
-              <div className="flex gap-2">
-                <select onChange={e=>setRoundFilter(e.target.value)} value={roundFilter} className="flex-1 bg-[#0f172a] text-slate-300 text-[10px] font-bold uppercase rounded-lg px-2 py-2 border border-slate-700 outline-none">
-                  <option value="">All Rounds</option>
-                  <option value="1">Round 1</option>
-                  <option value="2">Round 2</option>
-                  <option value="3">Round 3</option>
-                  <option value="4">Round 4</option>
-                  <option value="5">Round 5</option>
-                </select>
-
-                <select onChange={e=>setStatusFilter(e.target.value)} value={statusFilter} className="flex-1 bg-[#0f172a] text-slate-300 text-[10px] font-bold uppercase rounded-lg px-2 py-2 border border-slate-700 outline-none">
-                  <option value="">All Statuses</option>
-                  <option value="pending">Pending</option>
-                  <option value="answered">Answered</option>
-                  <option value="no_answer">No Answer</option>
-                  <option value="reject">Reject</option>
+              <div>
+                <select 
+                  value=""
+                  onChange={(e) => {
+                    const targetBatch = e.target.value;
+                    if (targetBatch) {
+                      handleBulkAction('ASSIGN_BATCH', null, null, targetBatch);
+                    }
+                  }}
+                  className="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 hover:border-emerald-500 text-slate-800 dark:text-slate-300 rounded-xl p-1.5 text-xs outline-none focus:border-emerald-500 font-medium transition-colors"
+                >
+                  <option value="">Allocate to Batch...</option>
+                  {displayBatches.map(b => (
+                    <option key={b.id} value={b.id}>{b.name}</option>
+                  ))}
                 </select>
               </div>
             </div>
@@ -1019,248 +1115,266 @@ export default function AfterSeminarContactSidebar({ activeMode, selectedLead, s
         </div>
       )}
 
-      {/* LEAD LIST / CALLS LIST */}
-      <div className="flex-1 overflow-y-auto custom-scrollbar p-3 bg-[#1a2430]">
+      {/* 5. CONTACTS / CALLS LIST FEED */}
+      <div className="flex-1 min-h-0 overflow-y-auto px-1 divide-y divide-white/5 custom-scrollbar">
         {callHistoryMode ? (
-            callsLoading ? (
-                <div className="flex justify-center items-center py-10">
-                    <div className="w-8 h-8 border-4 border-slate-700 border-t-emerald-500 rounded-full animate-spin"></div>
-                </div>
-            ) : calls.length === 0 ? (
-                <div className="text-center text-slate-600 text-sm mt-10 font-medium">No calls found in the history.</div>
-            ) : (
-                <div className="space-y-2.5">
-                    {calls.map(call => {
-                        const clean = (call.leadPhone || '').replace(/[^0-9]/g, '');
-                        const formattedPhone = clean.startsWith('94') ? '0' + clean.substring(2) : clean;
-                        return (
-                            <div 
-                                key={call.id} 
-                                onClick={() => handleOpenChat(call)}
-                                className="group flex flex-col p-3 bg-[#121a24] hover:bg-[#1e293b] rounded-2xl border border-white/5 hover:border-indigo-500/50 transition-all cursor-pointer shadow-md hover:shadow-indigo-500/10 relative overflow-hidden"
-                            >
-                                <div className="flex items-start justify-between gap-2 mb-2">
-                                    <div className="flex items-center gap-2.5 min-w-0">
-                                        {getStatusIcon(call.status, call.direction)}
-                                        <div className="min-w-0">
-                                            {call.leadName ? (
-                                                <h4 className="font-bold text-[14px] text-white truncate group-hover:text-indigo-300 transition-colors">
-                                                    {call.leadName}
-                                                </h4>
-                                            ) : null}
-                                            <div className="font-bold text-slate-300 text-[13px] tracking-wide flex items-center gap-1.5">
-                                                <span>{formattedPhone}</span>
-                                            </div>
-                                        </div>
-                                    </div>
-                                    
-                                    <div className="flex flex-col items-end shrink-0 gap-1">
-                                        <span className={`text-[9px] font-black px-2 py-0.5 rounded-full uppercase tracking-wider ${
-                                            call.status === 'COMPLETED' ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30' :
-                                            call.status === 'MISSED' ? 'bg-red-500/20 text-red-400 border border-red-500/30' :
-                                            'bg-slate-500/20 text-slate-400 border border-slate-500/30'
-                                        }`}>
-                                            {call.status}
-                                        </span>
-                                        {call.duration > 0 && (
-                                            <span className="text-[9px] font-semibold text-emerald-400 bg-emerald-500/10 px-1.5 py-0.5 rounded border border-emerald-500/20">
-                                                {formatDuration(call.duration)}
-                                            </span>
-                                        )}
-                                    </div>
-                                </div>
-
-                                {/* Date & Time Row */}
-                                <div className="flex items-center justify-between text-[11px] text-slate-400 font-medium mb-2 bg-[#090d12]/60 px-2.5 py-1 rounded-lg border border-white/5">
-                                    <div className="flex items-center gap-1.5 text-slate-300 text-[11px]">
-                                        <FaClock size={11} className="text-slate-400" />
-                                        <span>{formatDate(call.createdAt)}</span>
-                                    </div>
-                                    {call.agent?.firstName && (
-                                        <span className="text-[10px] text-indigo-300 font-semibold truncate max-w-[120px]">
-                                            👤 {call.agent.firstName}
-                                        </span>
-                                    )}
-                                </div>
-
-                                <div className="flex items-center justify-between pt-2 border-t border-white/5 text-[11px]">
-                                    <div className="flex items-center gap-1.5 flex-wrap min-w-0">
-                                        {call.batchName ? (
-                                            <span className="bg-indigo-950/70 text-indigo-300 border border-indigo-500/30 text-[10px] font-bold px-2 py-0.5 rounded-md truncate max-w-[160px] flex items-center gap-1">
-                                                <FaLayerGroup size={10} className="shrink-0 text-indigo-400" />
-                                                <span className="truncate">{call.batchName}</span>
-                                            </span>
-                                        ) : (
-                                            <span className="text-[10px] text-slate-500 italic">No Batch</span>
-                                        )}
-                                    </div>
-                                    
-                                    <div className="flex items-center gap-1 text-[11px] font-bold text-indigo-400 group-hover:text-indigo-300 transition-colors shrink-0 bg-indigo-500/10 hover:bg-indigo-500/20 px-2.5 py-0.5 rounded-lg border border-indigo-500/20">
-                                        <FaCommentDots size={13}/>
-                                        <span>Open Chat</span>
-                                    </div>
-                                </div>
-                            </div>
-                        );
-                    })}
-                </div>
-            )
-        ) : (
-          loading && leads.length === 0 ? ( <div className="flex justify-center mt-10"><div className="animate-spin h-8 w-8 border-4 border-emerald-600 border-t-transparent rounded-full"></div></div> ) 
-          : filteredLeads.length === 0 ? ( <div className="text-center text-slate-600 text-sm mt-10 font-medium">No contacts found.</div> ) : (
-            <>
-            {displayedLeads.map(lead => {
-                
-              const leadTime = new Date(lead.lastMessageAt || lead.updatedAt || lead.createdAt);
-              const hoursPassed = (currentTime.getTime() - leadTime.getTime()) / (1000 * 60 * 60);
-
-              let overlayClass = ''; 
-              let timeIcon = null;
-
-              if (hoursPassed >= 24) {
-                  overlayClass = 'bg-red-900/20 border-red-500/30 hover:border-red-500/50'; 
-                  timeIcon = <span className="text-[9px] text-red-400 font-bold flex items-center gap-1"><FaClock/> Expired</span>;
-              } else if (hoursPassed >= 20) {
-                  overlayClass = 'bg-yellow-900/20 border-yellow-500/30 hover:border-yellow-500/50'; 
-                  timeIcon = <span className="text-[9px] text-yellow-400 font-bold flex items-center gap-1"><FaClock/> Expiring Soon</span>;
-              } else {
-                  overlayClass = 'bg-emerald-900/20 border-emerald-500/30 hover:border-emerald-500/50'; 
-                  timeIcon = <span className="text-[9px] text-emerald-400 font-bold flex items-center gap-1"><FaCheckSquare/> Active Window</span>;
-              }
-
-              if (selectedLead?.id === lead.id) {
-                  overlayClass = 'bg-[#0f172a] border-blue-500 shadow-md shadow-blue-500/20';
-              }
-
-              return (
-              <div key={lead.id} className={`p-3 rounded-2xl mb-2 transition-all flex gap-3 items-center border ${overlayClass}`}>
-                <div className="shrink-0" onClick={(e) => e.stopPropagation()}>
-                   <input type="checkbox" checked={checkedLeads.includes(lead.id)} onChange={(e) => { if (e.target.checked) setCheckedLeads([...checkedLeads, lead.id]); else setCheckedLeads(checkedLeads.filter(id => id !== lead.id)); }} className="w-4 h-4 accent-emerald-600 rounded cursor-pointer" />
-                </div>
-
-                <div className="flex-1 min-w-0 flex items-center gap-3 cursor-pointer" onClick={() => handleLeadClick(lead)}>
-                  <img 
-                    src={resolveAvatarUrl([lead.image, lead.avatar], lead.phone, axios.defaults.baseURL)} 
-                    alt="DP" 
-                    className="w-9 h-9 rounded-full object-cover shrink-0 border border-slate-700/60 shadow-sm"
-                    onError={(e) => {
-                      e.target.onerror = null;
-                      e.target.src = resolveAvatarUrl(null, lead.phone, axios.defaults.baseURL);
-                    }}
-                  />
-                  <div className="flex-1 min-w-0">
-                    <div className="flex justify-between items-start mb-1">
-                      
-                      <div className="flex flex-col gap-0.5">
-                          <div className="flex items-center gap-2">
-                              <h4 className="font-bold text-[15px] text-slate-200 leading-none">{lead.phone}</h4>
-                              {lead.unreadCount > 0 && (
-                                  <span className="flex items-center justify-center bg-red-500 text-white text-[10px] font-black h-[18px] min-w-[18px] px-1 rounded-full shadow-md shadow-red-500/40">
-                                      {lead.unreadCount}
-                                  </span>
-                              )}
+          callsLoading ? (
+            <div className="p-8 text-center text-xs text-slate-500 animate-pulse">Loading calls...</div>
+          ) : calls.length === 0 ? (
+            <div className="p-8 text-center text-xs text-slate-500">No calls found in this period</div>
+          ) : (
+            <div className="space-y-1.5 py-1">
+              {calls.map(call => {
+                const clean = (call.leadPhone || '').replace(/[^0-9]/g, '');
+                const formattedPhone = clean.startsWith('94') ? '0' + clean.substring(2) : clean;
+                return (
+                  <div 
+                    key={call.id} 
+                    onClick={() => handleOpenChat(call)}
+                    className="group p-2.5 mx-1.5 rounded-xl bg-slate-50 dark:bg-slate-800/40 hover:bg-slate-100 dark:hover:bg-slate-800/80 border border-slate-200 dark:border-white/5 hover:border-indigo-500/40 transition-all cursor-pointer shadow-2xs"
+                  >
+                    <div className="flex items-start justify-between gap-2 mb-1.5">
+                      <div className="flex items-center gap-2 min-w-0">
+                        {getStatusIcon(call.status, call.direction)}
+                        <div className="min-w-0">
+                          {call.leadName ? (
+                            <h4 className="font-bold text-xs text-slate-900 dark:text-white truncate group-hover:text-indigo-600 dark:group-hover:text-indigo-300 transition-colors">
+                              {call.leadName}
+                            </h4>
+                          ) : null}
+                          <div className="font-bold text-slate-700 dark:text-slate-300 text-xs tracking-wide">
+                            {formattedPhone}
                           </div>
-                          
-                          <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
-                              {lead.name && (
-                                  <span className="text-[11px] font-semibold text-slate-300">{lead.name}</span>
-                              )}
-                              {((lead.enrollmentStatus === 'ENROLLED' || lead.enrollmentStatus === 'PAID' || (lead.enrollmentStatus && lead.enrollmentStatus.startsWith('ENROLLED_')))) && (
-                                  <span className="bg-emerald-500 text-white text-[8px] font-black uppercase px-1.5 py-0.5 rounded shadow-sm border border-emerald-600">Enrolled</span>
-                              )}
-                              {lead.isBlocked && (
-                                  <span className="bg-red-500/20 text-red-400 text-[8px] font-black uppercase px-1.5 py-0.5 rounded shadow-sm border border-red-500/30 flex items-center gap-1">
-                                      <FaBan size={8}/> Blocked
-                                  </span>
-                              )}
-                          </div>
-                          
-                          {lead.assignedUser && !['CALL_CENTER_AGENT', 'CALLER', 'CALL_CENTER'].includes(String(lead.assignedUser.role || '').toUpperCase().replace(/ /g, '_')) ? (
-                              <span className="text-[10px] text-blue-400 font-semibold mt-0.5 flex items-center gap-1">👤 {lead.assignedUser.firstName} {lead.assignedUser.lastName} <BusinessBadge businessType={lead.assignedUser.businessType} role={lead.assignedUser.role} /></span>
-                          ) : (
-                              (!lead.assignedTo || ['CALL_CENTER_AGENT', 'CALLER', 'CALL_CENTER'].includes(String(lead.assignedUser?.role || '').toUpperCase().replace(/ /g, '_'))) && (
-                                  <button onClick={(e) => { e.stopPropagation(); handleBulkAction('ASSIGN', currentUserId, [lead.id]); }} className="text-[9px] w-max bg-emerald-600/80 hover:bg-emerald-500 text-white px-2 py-1 rounded shadow-md flex items-center gap-1 transition-all mt-1">
-                                     <FaUserCheck size={10}/> Assign to me
-                                  </button>
-                              )
-                          )}
+                        </div>
                       </div>
                       
-                      <div className="flex flex-col items-end shrink-0 ml-2 gap-1.5">
-                          <div className="text-right">
-                              <span className="text-[10px] text-slate-400 font-bold block mb-0.5">{new Date(lead.lastMessageAt || lead.updatedAt).toLocaleDateString('en-GB')}</span>
-                              <span className="text-[9px] text-slate-500 block">{new Date(lead.lastMessageAt || lead.updatedAt).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}</span>
-                          </div>
-                          
-                          {(String(lead.assignedTo) === String(currentUserId) || isManager) && (
-                              <button 
-                                  onClick={(e) => { 
-                                      e.stopPropagation(); 
-                                      if (onRedirectToCampaign) onRedirectToCampaign(lead);
-                                      else toast.error("Campaign router is missing!");
-                                  }} 
-                                  title="Open in Call Campaign"
-                                  className="w-7 h-7 rounded-full bg-indigo-600/20 hover:bg-indigo-500 text-indigo-400 hover:text-white flex items-center justify-center transition-all shadow-md border border-indigo-500/30"
-                              >
-                                  <FaHeadset size={12} />
-                              </button>
-                          )}
+                      <div className="flex flex-col items-end shrink-0 gap-0.5">
+                        <span className={`text-[8.5px] font-black px-1.5 py-0.5 rounded-full uppercase tracking-wider ${
+                          call.status === 'COMPLETED' ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30' :
+                          call.status === 'MISSED' ? 'bg-rose-500/15 text-rose-700 dark:text-rose-400 border border-rose-500/30' :
+                          'bg-slate-200 dark:bg-slate-500/20 text-slate-700 dark:text-slate-400 border border-slate-300 dark:border-slate-500/30'
+                        }`}>
+                          {call.status}
+                        </span>
+                        {call.duration > 0 && (
+                          <span className="text-[8.5px] font-semibold text-emerald-700 dark:text-emerald-400">
+                            {formatDuration(call.duration)}
+                          </span>
+                        )}
                       </div>
                     </div>
-                    
 
-                    <div className="flex justify-between items-end mt-1">
-                      <p className="text-[11px] font-medium text-slate-500 truncate w-[60%]">{lead.lastMessage || 'No messages'}</p>
-                      <div className="flex flex-col items-end gap-1">
-                          {timeIcon}
+                    <div className="flex items-center justify-between pt-1 border-t border-slate-200/60 dark:border-white/5 text-[10px] text-slate-500 dark:text-slate-400">
+                      <span className="flex items-center gap-1">
+                        <FaClock size={9} className="text-slate-400" />
+                        {formatDate(call.createdAt)}
+                      </span>
+                      {call.batchName && (
+                        <span className="bg-indigo-50 dark:bg-indigo-950/70 text-indigo-700 dark:text-indigo-300 text-[9px] font-bold px-1.5 py-0.5 rounded truncate max-w-[120px]">
+                          {call.batchName}
+                        </span>
+                      )}
+                      <div className="flex items-center gap-1 text-[10px] font-bold text-indigo-600 dark:text-indigo-400">
+                        <FaCommentDots size={10} /> Open
                       </div>
                     </div>
                   </div>
-                </div>
-              </div>
-            )})}
+                );
+              })}
+            </div>
+          )
+        ) : (
+          loading && leads.length === 0 ? (
+            <div className="p-8 text-center text-xs text-slate-500 animate-pulse">Loading contacts...</div>
+          ) : displayedLeads.length === 0 ? (
+            <div className="p-8 text-center text-xs text-slate-500">No contacts found</div>
+          ) : (
+            <div className="space-y-1 py-1">
+              {displayedLeads.map(lead => {
+                const isSelected = selectedLead?.id === lead.id;
+                const displayName = lead.name || lead.phone;
+                const initials = getInitials(lead.name, lead.phone);
+                const avatarColor = getAvatarColor(displayName);
+                const avatarUrl = resolveAvatarUrl([lead.image, lead.avatar], lead.phone, axios.defaults.baseURL);
+                const timeLabel = formatChatTime(lead.lastMessageAt || lead.updatedAt || lead.createdAt);
+                
+                const leadTime = new Date(lead.lastMessageAt || lead.updatedAt || lead.createdAt);
+                const hoursPassed = (currentTime.getTime() - leadTime.getTime()) / (1000 * 60 * 60);
 
-            {/* 🔥 UPDATE: Load More Leads Button 🔥 */}
-            {hasMore && !searchQuery && (
-                <div className="flex justify-center mt-4 mb-2">
-                    <button 
-                        onClick={() => {
-                            const nextPage = page + 1;
-                            setPage(nextPage);
-                            pageRef.current = nextPage;
-                            fetchLeads(true, nextPage, 50);
-                        }} 
-                        disabled={loading}
-                        className="bg-slate-700 hover:bg-slate-600 disabled:opacity-50 text-slate-300 text-xs font-bold py-2 px-6 rounded-full transition-colors shadow-lg"
-                    >
-                        {loading ? 'Loading...' : 'Load More Leads'}
-                    </button>
+                let windowBadge = null;
+                if (hoursPassed >= 24) {
+                  windowBadge = <span className="text-[9px] font-bold text-rose-600 dark:text-rose-400 flex items-center gap-0.5"><FaClock size={8} /> Expired</span>;
+                } else if (hoursPassed >= 20) {
+                  windowBadge = <span className="text-[9px] font-bold text-amber-600 dark:text-amber-400 flex items-center gap-0.5"><FaClock size={8} /> Expiring</span>;
+                } else {
+                  windowBadge = <span className="text-[9px] font-bold text-emerald-600 dark:text-emerald-400 flex items-center gap-0.5"><FaCheckSquare size={8} /> Active</span>;
+                }
+
+                return (
+                  <div 
+                    key={lead.id}
+                    onClick={() => handleLeadClick(lead)}
+                    className={`px-3 py-2.5 mx-1.5 my-1 rounded-xl flex items-start gap-2.5 cursor-pointer transition-all relative border ${
+                      isSelected 
+                        ? 'bg-emerald-50 dark:bg-emerald-500/10 border-emerald-500/40 dark:border-emerald-500/30 text-slate-900 dark:text-white shadow-sm border-l-4 border-l-emerald-500' 
+                        : 'border-transparent hover:bg-slate-100/80 hover:border-slate-200/60 dark:hover:bg-white/[0.04] dark:hover:border-white/5 text-slate-700 dark:text-slate-300'
+                    }`}
+                  >
+                    {/* Checkbox for bulk actions */}
+                    <div className="pt-2 shrink-0" onClick={(e) => e.stopPropagation()}>
+                      <input 
+                        type="checkbox" 
+                        checked={checkedLeads.includes(lead.id)}
+                        onChange={(e) => {
+                          if (e.target.checked) setCheckedLeads(prev => [...prev, lead.id]);
+                          else setCheckedLeads(prev => prev.filter(id => id !== lead.id));
+                        }}
+                        className="accent-emerald-500 cursor-pointer w-3.5 h-3.5 rounded"
+                      />
+                    </div>
+
+                    {/* Avatar */}
+                    <div className="relative shrink-0">
+                      {avatarUrl ? (
+                        <img 
+                          src={avatarUrl} 
+                          alt={displayName} 
+                          className="w-10 h-10 rounded-full object-cover border border-slate-200 dark:border-white/10 shadow-xs"
+                          onError={(e) => {
+                            e.currentTarget.style.display = 'none';
+                            if (e.currentTarget.nextElementSibling) {
+                              e.currentTarget.nextElementSibling.classList.remove('hidden');
+                            }
+                          }}
+                        />
+                      ) : null}
+                      <div className={`${avatarUrl ? 'hidden ' : ''}w-10 h-10 rounded-full ${avatarColor.bg} text-white font-bold text-xs flex items-center justify-center border ${avatarColor.border} shadow-md`}>
+                        {initials}
+                      </div>
+                      {lead.isBlocked && (
+                        <span className="absolute -bottom-0.5 -right-0.5 bg-rose-500 text-white rounded-full p-0.5 shadow-xs" title="Blocked">
+                          <FaBan size={9} />
+                        </span>
+                      )}
+                    </div>
+
+                    {/* Details */}
+                    <div className="flex-1 min-w-0">
+                      {/* Row 1: Name / Phone + Time */}
+                      <div className="flex items-center justify-between mb-0.5">
+                        <h4 className={`text-xs text-slate-900 dark:text-white truncate flex items-center gap-1.5 min-w-0 ${lead.unreadCount > 0 ? 'font-black' : 'font-bold'}`}>
+                          <span className="truncate">{lead.name ? lead.name : lead.phone}</span>
+                          {((lead.enrollmentStatus === 'ENROLLED' || lead.enrollmentStatus === 'PAID' || (lead.enrollmentStatus && lead.enrollmentStatus.startsWith('ENROLLED_')))) && (
+                            <span className="bg-emerald-500 text-white text-[8px] font-black uppercase px-1.5 py-0.5 rounded shadow-xs">
+                              Enrolled
+                            </span>
+                          )}
+                          {lead.isBlocked && (
+                            <span className="bg-rose-500/20 text-rose-600 dark:text-rose-400 text-[8px] font-black uppercase px-1.5 py-0.5 rounded border border-rose-500/30">
+                              Blocked
+                            </span>
+                          )}
+                        </h4>
+                        <span className={`text-[10px] font-medium shrink-0 ml-1 ${lead.unreadCount > 0 ? 'text-emerald-600 dark:text-emerald-400 font-bold' : 'text-slate-400'}`}>
+                          {timeLabel}
+                        </span>
+                      </div>
+
+                      {/* Row 2: Secondary Phone or Last Message Preview + Unread count */}
+                      <div className="flex items-center justify-between gap-1 text-[11px] text-slate-500 dark:text-slate-400 mb-1">
+                        <span className="truncate text-slate-600 dark:text-slate-400 font-normal">
+                          {lead.lastMessage || (lead.name ? lead.phone : 'No messages')}
+                        </span>
+                        {lead.unreadCount > 0 && (
+                          <span className="shrink-0 bg-emerald-500 text-slate-950 text-[10px] font-black px-1.5 py-0.2 rounded-full shadow-xs">
+                            {lead.unreadCount}
+                          </span>
+                        )}
+                      </div>
+
+                      {/* Row 3: Assignee / "Assign to me" + Expiry Window + Campaign button */}
+                      <div className="flex items-center justify-between gap-1 pt-0.5">
+                        <div className="flex items-center gap-1.5 min-w-0 flex-wrap">
+                          {lead.assignedUser && !['CALL_CENTER_AGENT', 'CALLER', 'CALL_CENTER'].includes(String(lead.assignedUser.role || '').toUpperCase().replace(/ /g, '_')) ? (
+                            <span className="text-[10px] text-indigo-600 dark:text-indigo-300 font-medium truncate max-w-[110px] flex items-center gap-1">
+                              👤 {lead.assignedUser.firstName}
+                            </span>
+                          ) : (
+                            <button 
+                              type="button"
+                              onClick={(e) => { e.stopPropagation(); handleBulkAction('ASSIGN', currentUserId, [lead.id]); }}
+                              className="text-[9px] bg-emerald-500/10 hover:bg-emerald-500 text-emerald-700 hover:text-white dark:text-emerald-400 dark:hover:text-white border border-emerald-500/30 px-2 py-0.5 rounded-md font-bold flex items-center gap-1 transition-all"
+                            >
+                              <FaUserCheck size={9} /> Assign to me
+                            </button>
+                          )}
+                        </div>
+
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          {windowBadge}
+                          {(String(lead.assignedTo) === String(currentUserId) || isManager) && (
+                            <button 
+                              type="button"
+                              onClick={(e) => { 
+                                e.stopPropagation(); 
+                                if (onRedirectToCampaign) onRedirectToCampaign(lead);
+                                else toast.error("Campaign router is missing!");
+                              }} 
+                              title="Open in Call Campaign"
+                              className="w-5 h-5 rounded-md text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 dark:hover:bg-indigo-500/20 flex items-center justify-center transition-all"
+                            >
+                              <FaHeadset size={10} />
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+
+              {/* Load More Leads Button */}
+              {hasMore && !searchQuery && (
+                <div className="flex justify-center mt-3 mb-2">
+                  <button 
+                    type="button"
+                    onClick={() => {
+                      const nextPage = page + 1;
+                      setPage(nextPage);
+                      pageRef.current = nextPage;
+                      fetchLeads(true, nextPage, 50);
+                    }} 
+                    disabled={loading}
+                    className="bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-200 dark:border-white/10 disabled:opacity-50 text-slate-700 dark:text-slate-300 text-xs font-bold py-1.5 px-5 rounded-full transition-colors shadow-xs"
+                  >
+                    {loading ? 'Loading...' : 'Load More Leads'}
+                  </button>
                 </div>
-            )}
-          </>
+              )}
+            </div>
           )
         )}
       </div>
 
       {/* ASSIGN MODAL */}
       {showAssignModal && isManager && (
-         <div className="absolute inset-0 z-50 bg-[#0f172a]/90 backdrop-blur-sm flex items-center justify-center p-4">
-            <div className="bg-[#1a2430] border border-slate-700 rounded-3xl p-5 w-[90%] shadow-2xl max-h-[90%] overflow-y-auto custom-scrollbar">
-               <div className="flex justify-between items-center mb-4 border-b border-white/5 pb-3">
-                  <h3 className="text-lg font-bold text-white flex items-center gap-2"><FaUserPlus className="text-emerald-500"/> Assign Leads</h3>
-                  <button onClick={()=>setShowAssignModal(false)} className="text-slate-500 hover:text-white"><FaTimes/></button>
+         <div className="absolute inset-0 z-50 bg-[#0f172a]/80 backdrop-blur-sm flex items-center justify-center p-4">
+            <div className="bg-white dark:bg-[#1a2430] border border-slate-200 dark:border-slate-700 rounded-3xl p-5 w-[90%] shadow-2xl max-h-[90%] overflow-y-auto custom-scrollbar">
+               <div className="flex justify-between items-center mb-4 border-b border-slate-200 dark:border-white/5 pb-3">
+                  <h3 className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2"><FaUserPlus className="text-emerald-500"/> Assign Leads</h3>
+                  <button onClick={()=>setShowAssignModal(false)} className="text-slate-400 hover:text-slate-700 dark:text-slate-500 dark:hover:text-white"><FaTimes/></button>
                </div>
                
-               <form onSubmit={(e) => handleAssignSubmit(e, 'bulk')} className="bg-[#121a24] p-4 rounded-xl border border-slate-800 mb-4">
-                  <h4 className="text-xs font-bold text-slate-300 uppercase tracking-wider mb-3">Bulk Manual Assign</h4>
+               <form onSubmit={(e) => handleAssignSubmit(e, 'bulk')} className="bg-slate-50 dark:bg-[#121a24] p-4 rounded-xl border border-slate-200 dark:border-slate-800 mb-4">
+                  <h4 className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-3">Bulk Manual Assign</h4>
                   <div className="grid grid-cols-2 gap-2 mb-3">
                      <div className="col-span-2">
-                        <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest block mb-1">Inquiry Type</label>
+                        <label className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest block mb-1">Inquiry Type</label>
                         <select 
                            name="assignType" 
                            value={bulkAssignType} 
                            onChange={(e) => setBulkAssignType(e.target.value)}
-                           className="w-full bg-[#1a2430] border border-slate-700 text-slate-300 rounded-lg p-2 text-xs outline-none focus:border-emerald-500"
+                           className="w-full bg-white dark:bg-[#1a2430] border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-300 rounded-lg p-2 text-xs outline-none focus:border-emerald-500"
                         >
                            <option 
                              value="OPEN_SEMINAR"
@@ -1279,24 +1393,24 @@ export default function AfterSeminarContactSidebar({ activeMode, selectedLead, s
                      </div>
 
                      <div>
-                        <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest block mb-1">Sort Order</label>
-                        <select name="sort" required className="w-full bg-[#1a2430] border border-slate-700 text-slate-300 rounded-lg p-2 text-xs outline-none">
+                        <label className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest block mb-1">Sort Order</label>
+                        <select name="sort" required className="w-full bg-white dark:bg-[#1a2430] border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-300 rounded-lg p-2 text-xs outline-none">
                            <option value="newest">Newest First</option>
                            <option value="oldest">Oldest First</option>
                         </select>
                      </div>
 
                      <div>
-                        <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest block mb-1">Lead Count</label>
-                        <input name="count" type="number" placeholder="Count" required className="w-full bg-[#1a2430] border border-slate-700 text-slate-300 rounded-lg p-2 text-xs outline-none" />
+                        <label className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest block mb-1">Lead Count</label>
+                        <input name="count" type="number" placeholder="Count" required className="w-full bg-white dark:bg-[#1a2430] border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-300 rounded-lg p-2 text-xs outline-none" />
                      </div>
 
                      <div className="col-span-2">
-                        <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest block mb-1">Target Batch (Optional)</label>
+                        <label className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest block mb-1">Target Batch (Optional)</label>
                         <select 
                              value={assignTargetBatchId} 
                              onChange={(e) => setAssignTargetBatchId(e.target.value)}
-                             className="w-full bg-[#1a2430] border border-slate-700 text-slate-300 rounded-lg p-2 text-xs outline-none focus:border-emerald-500"
+                             className="w-full bg-white dark:bg-[#1a2430] border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-300 rounded-lg p-2 text-xs outline-none focus:border-emerald-500"
                          >
                              <option value="">Filter/Assign by Batch (Optional)...</option>
                              {displayBatches.map(b => (
@@ -1309,7 +1423,7 @@ export default function AfterSeminarContactSidebar({ activeMode, selectedLead, s
                   </div>
 
                   <div className="mb-3">
-                     <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest block mb-1">Coordinator</label>
+                     <label className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest block mb-1">Coordinator</label>
                      <CustomSelect 
                          value={manualAssignStaffId}
                          onChange={(e) => setManualAssignStaffId(e.target.value)}
@@ -1324,7 +1438,7 @@ export default function AfterSeminarContactSidebar({ activeMode, selectedLead, s
                          ]}
                      />
                   </div>
-                  <button type="submit" className="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-2.5 rounded-lg text-xs uppercase tracking-widest transition-colors">Assign Leads</button>
+                  <button type="submit" className="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-2.5 rounded-lg text-xs uppercase tracking-widest transition-colors shadow-md">Assign Leads</button>
                </form>
             </div>
          </div>
@@ -1332,18 +1446,18 @@ export default function AfterSeminarContactSidebar({ activeMode, selectedLead, s
 
       {/* IMPORT MODAL */}
       {showImportModal && (
-         <div className="absolute inset-0 z-50 bg-[#0f172a]/90 backdrop-blur-sm flex items-center justify-center p-4">
-             <div className="bg-[#1a2430] border border-slate-700 rounded-2xl p-5 w-full shadow-2xl">
-               <div className="flex justify-between items-center mb-4">
-                  <h3 className="text-lg font-bold text-white flex items-center gap-2"><FaFileImport className="text-blue-500"/> Import Leads</h3>
-                  <button onClick={()=>setShowImportModal(false)} className="text-slate-500 hover:text-white"><FaTimes/></button>
+         <div className="absolute inset-0 z-50 bg-[#0f172a]/80 backdrop-blur-sm flex items-center justify-center p-4">
+             <div className="bg-white dark:bg-[#1a2430] border border-slate-200 dark:border-slate-700 rounded-2xl p-5 w-full shadow-2xl">
+               <div className="flex justify-between items-center mb-4 border-b border-slate-200 dark:border-white/5 pb-2">
+                  <h3 className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2"><FaFileImport className="text-blue-500"/> Import Leads</h3>
+                  <button onClick={()=>setShowImportModal(false)} className="text-slate-400 hover:text-slate-700 dark:text-slate-500 dark:hover:text-white"><FaTimes/></button>
                </div>
 
-               <div className="bg-[#121a24] p-3 rounded-xl border border-slate-800 mb-3">
+               <div className="bg-slate-50 dark:bg-[#121a24] p-3 rounded-xl border border-slate-200 dark:border-slate-800 mb-3">
                   <div className="flex justify-between items-center mb-1.5">
-                      <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest block">Import To:</label>
+                      <label className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest block">Import To:</label>
                       {filters?.selectedBatch && filters?.selectedBatch !== 'ALL' && lockedBatchesMap[filters?.selectedBatch] && (
-                          <span className="text-[10px] font-bold text-red-400 flex items-center gap-1 bg-red-950/40 px-2 py-0.5 rounded border border-red-500/30">
+                          <span className="text-[10px] font-bold text-red-600 dark:text-red-400 flex items-center gap-1 bg-red-100 dark:bg-red-950/40 px-2 py-0.5 rounded border border-red-300 dark:border-red-500/30">
                               <FaLock size={10} /> Open Sem Locked
                           </span>
                       )}
@@ -1351,7 +1465,7 @@ export default function AfterSeminarContactSidebar({ activeMode, selectedLead, s
                   <select 
                       id="importTargetTab" 
                       defaultValue={filters?.selectedBatch && filters?.selectedBatch !== 'ALL' && lockedBatchesMap[filters?.selectedBatch] ? 'NEW_INQ' : 'OPEN_SEMINAR'}
-                      className="w-full bg-[#1a2430] border border-slate-700 text-emerald-400 font-bold rounded-lg p-2 text-xs outline-none focus:border-emerald-500"
+                      className="w-full bg-white dark:bg-[#1a2430] border border-slate-300 dark:border-slate-700 text-emerald-600 dark:text-emerald-400 font-bold rounded-lg p-2 text-xs outline-none focus:border-emerald-500"
                   >
                       <option 
                           value="OPEN_SEMINAR" 
@@ -1364,10 +1478,10 @@ export default function AfterSeminarContactSidebar({ activeMode, selectedLead, s
                   </select>
                </div>
                
-               <div className="bg-[#121a24] p-4 rounded-xl border border-slate-800 mb-3">
-                  <h4 className="text-sm font-bold text-blue-400 mb-1">Bulk Import (CSV)</h4>
+               <div className="bg-slate-50 dark:bg-[#121a24] p-4 rounded-xl border border-slate-200 dark:border-slate-800 mb-3">
+                  <h4 className="text-sm font-bold text-blue-600 dark:text-blue-400 mb-1">Bulk Import (CSV)</h4>
                   <p className="text-[10px] text-slate-500 mb-3">Upload a CSV file. Format: Column 1 = Phone, Column 2 = Name (Optional).</p>
-                  <input type="file" accept=".csv" onChange={(e) => setCsvFile(e.target.files[0])} className="w-full text-slate-400 text-xs mb-3 file:mr-4 file:py-1 file:px-3 file:rounded-lg file:border-0 file:bg-blue-900 file:text-blue-400" />
+                  <input type="file" accept=".csv" onChange={(e) => setCsvFile(e.target.files[0])} className="w-full text-slate-600 dark:text-slate-400 text-xs mb-3 file:mr-4 file:py-1 file:px-3 file:rounded-lg file:border-0 file:bg-blue-100 dark:file:bg-blue-900 file:text-blue-700 dark:file:text-blue-400" />
                   <button onClick={() => {
                       if (!csvFile) return toast.error("Please select a CSV file first!");
                       const targetTab = document.getElementById('importTargetTab').value;
@@ -1398,11 +1512,11 @@ export default function AfterSeminarContactSidebar({ activeMode, selectedLead, s
                           } catch (error) { toast.error("Bulk import failed!"); }
                       };
                       reader.readAsText(csvFile);
-                  }} className="w-full bg-blue-600 hover:bg-blue-500 transition-colors text-white font-bold py-2 rounded-lg text-sm">Upload & Import</button>
+                  }} className="w-full bg-blue-600 hover:bg-blue-500 transition-colors text-white font-bold py-2 rounded-lg text-sm shadow-md">Upload & Import</button>
                </div>
 
-               <div className="bg-[#121a24] p-4 rounded-xl border border-slate-800">
-                  <h4 className="text-sm font-bold text-emerald-400 mb-3">Single Import</h4>
+               <div className="bg-slate-50 dark:bg-[#121a24] p-4 rounded-xl border border-slate-200 dark:border-slate-800">
+                  <h4 className="text-sm font-bold text-emerald-600 dark:text-emerald-400 mb-3">Single Import</h4>
                   <form onSubmit={async (e) => {
                     e.preventDefault();
                     const targetTab = document.getElementById('importTargetTab').value;
@@ -1426,9 +1540,9 @@ export default function AfterSeminarContactSidebar({ activeMode, selectedLead, s
                         toast.error("Import failed");
                     }
                   }}>
-                    <input name="phone" type="text" placeholder="Phone Number" required className="w-full bg-[#1a2430] border border-slate-700 text-slate-300 rounded-lg p-2 mb-2 text-sm outline-none" />
-                    <input name="name" type="text" placeholder="Name (Optional)" className="w-full bg-[#1a2430] border border-slate-700 text-slate-300 rounded-lg p-2 mb-3 text-sm outline-none" />
-                    <button type="submit" className="w-full bg-emerald-600 hover:bg-emerald-500 transition-colors text-white font-bold py-2 rounded-lg text-sm">Import Single</button>
+                    <input name="phone" type="text" placeholder="Phone Number" required className="w-full bg-white dark:bg-[#1a2430] border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-300 rounded-lg p-2 mb-2 text-sm outline-none" />
+                    <input name="name" type="text" placeholder="Name (Optional)" className="w-full bg-white dark:bg-[#1a2430] border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-300 rounded-lg p-2 mb-3 text-sm outline-none" />
+                    <button type="submit" className="w-full bg-emerald-600 hover:bg-emerald-500 transition-colors text-white font-bold py-2 rounded-lg text-sm shadow-md">Import Single</button>
                   </form>
                </div>
              </div>
@@ -1439,25 +1553,25 @@ export default function AfterSeminarContactSidebar({ activeMode, selectedLead, s
           const effectiveBatch = modalBatchId || assignConfirmation?.batchId || filters?.selectedBatch;
           const isConfirmOpenSemLocked = Boolean(effectiveBatch && effectiveBatch !== 'ALL' && lockedBatchesMap[effectiveBatch]);
           return (
-          <div className="absolute inset-0 z-[60] bg-[#0f172a]/90 backdrop-blur-sm flex items-center justify-center p-4">
-              <div className="bg-[#1a2430] border border-slate-700 rounded-3xl p-6 w-[90%] max-w-sm shadow-2xl animate-fade-in">
+          <div className="absolute inset-0 z-[60] bg-[#0f172a]/80 backdrop-blur-sm flex items-center justify-center p-4">
+              <div className="bg-white dark:bg-[#1a2430] border border-slate-200 dark:border-slate-700 rounded-3xl p-6 w-[90%] max-w-sm shadow-2xl animate-fade-in">
                   <div className="text-center mb-4">
-                      <div className="w-14 h-14 bg-blue-500/20 text-blue-400 rounded-full flex items-center justify-center mx-auto mb-3 border border-blue-500/30">
+                      <div className="w-14 h-14 bg-blue-500/15 text-blue-600 dark:text-blue-400 rounded-full flex items-center justify-center mx-auto mb-3 border border-blue-500/30">
                           <FaUserCheck size={24} />
                       </div>
-                      <h3 className="text-lg font-bold text-white mb-1">Assign Leads</h3>
-                      <p className="text-xs text-slate-400">
+                      <h3 className="text-lg font-bold text-slate-900 dark:text-white mb-1">Assign Leads</h3>
+                      <p className="text-xs text-slate-500 dark:text-slate-400">
                          {assignConfirmation.type === 'selected' ? `Assigning ${assignConfirmation.leadIds?.length || 0} selected lead(s)` : 'Bulk Assign Confirmation'}
                       </p>
                   </div>
 
                   {/* Target Batch selector in Confirmation */}
                   <div className="mb-4">
-                      <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest block mb-1">Target Batch (Optional)</label>
+                      <label className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest block mb-1">Target Batch (Optional)</label>
                       <select 
                           value={modalBatchId || assignConfirmation?.batchId || ''} 
                           onChange={(e) => setModalBatchId(e.target.value)}
-                          className="w-full bg-[#0f172a] border border-slate-700 text-slate-300 rounded-xl p-2.5 text-xs outline-none focus:border-emerald-500"
+                          className="w-full bg-white dark:bg-[#0f172a] border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-300 rounded-xl p-2.5 text-xs outline-none focus:border-emerald-500"
                       >
                           <option value="">Keep current batch / Default</option>
                           {displayBatches.map(b => (
@@ -1469,13 +1583,13 @@ export default function AfterSeminarContactSidebar({ activeMode, selectedLead, s
                   </div>
 
                   {isConfirmOpenSemLocked && (
-                      <div className="mb-3 p-2.5 bg-red-950/40 border border-red-500/30 rounded-xl text-[11px] text-red-300 flex items-start gap-2">
-                          <FaLock size={13} className="text-red-400 mt-0.5 shrink-0" />
+                      <div className="mb-3 p-2.5 bg-red-100 dark:bg-red-950/40 border border-red-300 dark:border-red-500/30 rounded-xl text-[11px] text-red-700 dark:text-red-300 flex items-start gap-2">
+                          <FaLock size={13} className="text-red-500 dark:text-red-400 mt-0.5 shrink-0" />
                           <span><strong>Campaign Locked:</strong> Open Seminar for this batch is locked by Manager/Admin. Leads cannot be assigned to Open Seminar.</span>
                       </div>
                   )}
 
-                  <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest block mb-2">Select Inquiry Type:</label>
+                  <label className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest block mb-2">Select Inquiry Type:</label>
                   <div className="flex flex-col gap-2.5">
                       <button
                           disabled={isConfirmOpenSemLocked}
@@ -1488,7 +1602,7 @@ export default function AfterSeminarContactSidebar({ activeMode, selectedLead, s
                           }}
                           className={`w-full font-bold py-3 rounded-xl transition-all shadow-lg flex items-center justify-center gap-2 text-xs uppercase tracking-wider ${
                               isConfirmOpenSemLocked
-                                  ? 'bg-slate-800 text-slate-500 border border-red-500/30 opacity-40 cursor-not-allowed pointer-events-none'
+                                  ? 'bg-slate-200 dark:bg-slate-800 text-slate-400 dark:text-slate-500 border border-red-300 dark:border-red-500/30 opacity-40 cursor-not-allowed pointer-events-none'
                                   : 'bg-purple-600 hover:bg-purple-500 text-white'
                           }`}
                           title={isConfirmOpenSemLocked ? "Open Seminar is locked for this batch" : "Assign to Open Seminar"}
@@ -1506,7 +1620,7 @@ export default function AfterSeminarContactSidebar({ activeMode, selectedLead, s
 
                   <button
                       onClick={() => { setAssignConfirmation(null); setModalBatchId(''); }}
-                      className="w-full mt-3 text-slate-400 hover:text-white text-xs font-bold py-2 transition-colors"
+                      className="w-full mt-3 text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white text-xs font-bold py-2 transition-colors"
                   >
                       Cancel Assignment
                   </button>

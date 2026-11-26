@@ -65,10 +65,10 @@ export default function MissedCallsNavButton() {
                 <button
                     type="button"
                     onClick={() => setShowManagerModal(true)}
-                    className="h-9 relative px-2.5 bg-gradient-to-r from-amber-500/15 via-rose-500/15 to-rose-600/15 hover:from-amber-500/25 hover:via-rose-500/25 hover:to-rose-600/25 text-amber-200 hover:text-white rounded-xl text-xs font-bold transition-all border border-amber-500/30 hover:border-amber-500/50 flex items-center gap-1.5 shadow-sm select-none"
+                    className="h-9 relative px-2.5 bg-amber-100 hover:bg-amber-200 text-amber-950 border-amber-300 dark:bg-gradient-to-r dark:from-amber-500/20 dark:via-rose-500/20 dark:to-rose-600/20 dark:hover:from-amber-500/30 dark:hover:via-rose-500/30 dark:hover:to-rose-600/30 dark:text-amber-200 dark:hover:text-white rounded-xl text-xs font-bold transition-all border dark:border-amber-500/30 dark:hover:border-amber-500/60 flex items-center gap-1.5 shadow-sm select-none"
                     title="Open Daily Missed Calls Management & Distribution"
                 >
-                    <FaPhoneSlash className="text-amber-400 shrink-0" size={12} />
+                    <FaPhoneSlash className="text-amber-800 dark:text-amber-400 shrink-0" size={12} />
                     <span>Missed</span>
 
                     {dailyMissedCount > 0 && (
@@ -85,12 +85,12 @@ export default function MissedCallsNavButton() {
                 onClick={() => setShowStaffDrawer(true)}
                 className={`h-9 relative px-2.5 rounded-xl text-xs font-bold transition-all border flex items-center gap-1.5 shadow-sm select-none ${
                     staffPendingCount > 0
-                        ? 'bg-gradient-to-r from-rose-500/20 to-orange-500/20 hover:from-rose-500/30 hover:to-orange-500/30 text-white border-rose-500/40 hover:border-rose-400'
-                        : 'bg-slate-800/60 hover:bg-slate-800/90 text-slate-300 hover:text-white border-white/10 hover:border-white/20'
+                        ? 'bg-rose-100 hover:bg-rose-200 text-rose-950 border-rose-300 dark:bg-gradient-to-r dark:from-rose-500/20 dark:to-orange-500/20 dark:hover:from-rose-500/30 dark:hover:to-orange-500/30 dark:text-white dark:border-rose-500/40 dark:hover:border-rose-400'
+                        : 'bg-slate-100 hover:bg-slate-200 text-slate-800 hover:text-slate-950 border-slate-300 dark:bg-slate-800/60 dark:hover:bg-slate-800/90 dark:text-slate-300 dark:hover:text-white dark:border-white/10 hover:border-slate-400 dark:hover:border-white/20'
                 }`}
                 title="View your assigned missed call tasks"
             >
-                <FaTasks className={staffPendingCount > 0 ? 'text-rose-400' : 'text-slate-400'} size={12} />
+                <FaTasks className={staffPendingCount > 0 ? 'text-rose-700 dark:text-rose-400' : 'text-slate-600 dark:text-slate-400'} size={12} />
                 <span>My Tasks</span>
 
                 {staffPendingCount > 0 && (

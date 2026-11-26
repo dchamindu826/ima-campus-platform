@@ -5,6 +5,7 @@ import { resolveAvatarUrl } from '../../../utils/avatarUtils';
 import { FaPhoneAlt, FaCheckCircle, FaTimesCircle, FaUserSecret, FaKey, FaMapMarkerAlt, FaGraduationCap, FaCreditCard, FaTimes, FaArrowsAlt, FaChevronRight, FaChevronLeft, FaLayerGroup, FaBan, FaLock } from 'react-icons/fa';
 import toast from 'react-hot-toast';
 import { useCall } from '../../../contexts/CallContext';
+import { getAvatarColor, getInitials } from '../../../utils/crmUiHelpers';
 
 export default function RightSidePanel({ selectedLead, activeMode, activeBusinessId, onBatchAssigned }) {
   const { startOutboundCall } = useCall();
@@ -217,112 +218,213 @@ export default function RightSidePanel({ selectedLead, activeMode, activeBusines
     axios.defaults.baseURL
   );
 
+  const displayName = selectedLead?.name || selectedLead?.phone || 'Contact';
+  const avatarColor = getAvatarColor(displayName);
+  const avatarInitials = getInitials(selectedLead?.name, selectedLead?.phone);
+
   return (
-    <div className={`${isMinimized ? 'w-[70px]' : 'w-[300px] xl:w-[320px]'} transition-all duration-300 ease-in-out bg-[#23303f] rounded-2xl flex flex-col shrink-0 overflow-hidden text-slate-400 border border-white/5 shadow-lg relative`}>
+    <div className={`${isMinimized ? 'w-[64px]' : 'w-[280px] lg:w-[300px] xl:w-[320px]'} h-full transition-all duration-300 ease-in-out bg-white dark:bg-slate-900/80 backdrop-blur-xl rounded-2xl flex flex-col shrink-0 overflow-hidden text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-white/10 shadow-xl relative select-none`}>
       
       {isMinimized ? (
-         <div className="h-full w-full flex flex-col items-center py-6 cursor-pointer hover:bg-white/5 transition-colors group" onClick={() => setIsMinimized(false)} title="Expand Panel">
-            <button className="p-2 bg-black/20 group-hover:bg-blue-600/20 rounded-full hover:text-white mb-6 text-slate-500 group-hover:text-blue-400 transition-colors">
-                <FaChevronLeft size={16} />
+         <div className="h-full w-full flex flex-col items-center py-5 cursor-pointer hover:bg-slate-100/60 dark:hover:bg-white/5 transition-colors group" onClick={() => setIsMinimized(false)} title="Expand Panel">
+            <button className="p-2 bg-slate-100 hover:bg-slate-200 dark:bg-white/5 group-hover:bg-emerald-500/20 rounded-full text-slate-500 group-hover:text-emerald-500 dark:text-slate-400 dark:group-hover:text-emerald-400 mb-5 transition-colors">
+                <FaChevronLeft size={14} />
             </button>
-            <div className="w-12 h-12 rounded-full border border-emerald-500/40 overflow-hidden shadow-md shrink-0 bg-[#2a3942] flex items-center justify-center">
+            <div className="w-11 h-11 rounded-2xl border border-slate-200 dark:border-white/10 overflow-hidden shadow-md shrink-0 flex items-center justify-center">
               {currentAvatarUrl ? (
                 <img 
                   src={currentAvatarUrl} 
-                  alt={selectedLead.name || 'U'} 
+                  alt={displayName} 
                   className="w-full h-full object-cover"
                   onError={(e) => {
-                    e.target.onerror = null;
-                    e.target.src = resolveAvatarUrl(null, selectedLead.phone, axios.defaults.baseURL);
+                    e.currentTarget.style.display = 'none';
+                    if (e.currentTarget.nextElementSibling) {
+                      e.currentTarget.nextElementSibling.classList.remove('hidden');
+                    }
                   }}
                 />
-              ) : (
-                <span className="text-xl font-bold text-slate-300">
-                  {selectedLead.name ? selectedLead.name.charAt(0).toUpperCase() : 'U'}
-                </span>
-              )}
+              ) : null}
+              <div className={`${currentAvatarUrl ? 'hidden ' : ''}w-full h-full ${avatarColor.bg} text-white font-bold text-sm flex items-center justify-center`}>
+                {avatarInitials}
+              </div>
             </div>
          </div>
       ) : (
          <>
-          <div className="bg-[#1a2430] p-6 flex flex-col items-center justify-center border-b border-white/5 relative">
-            <button onClick={() => setIsMinimized(true)} className="absolute top-4 right-4 p-2 bg-black/20 rounded-full hover:bg-black/40 hover:text-white transition-colors text-slate-400" title="Minimize Panel">
-               <FaChevronRight size={14}/>
+          {/* 1. HEADER (Contact Info + Minimize) */}
+          <div className="p-3 flex items-center justify-between border-b border-slate-200 dark:border-white/10 bg-slate-50/90 dark:bg-slate-900/90 shrink-0">
+            <h3 className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-2">
+              Contact Info
+            </h3>
+            <button 
+              onClick={() => setIsMinimized(true)} 
+              className="p-1.5 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-200/60 dark:text-slate-400 dark:hover:text-white dark:hover:bg-white/10 transition-colors cursor-pointer" 
+              title="Minimize Panel"
+            >
+               <FaChevronRight size={13}/>
             </button>
-
-            <div className="w-20 h-20 rounded-full border-2 border-emerald-500/40 overflow-hidden mb-3 shadow-xl shrink-0 bg-[#2a3942] flex items-center justify-center">
-              {currentAvatarUrl ? (
-                <img 
-                  src={currentAvatarUrl} 
-                  alt={selectedLead.name || 'U'} 
-                  className="w-full h-full object-cover"
-                  onError={(e) => {
-                    e.target.onerror = null;
-                    e.target.src = resolveAvatarUrl(null, selectedLead.phone, axios.defaults.baseURL);
-                  }}
-                />
-              ) : (
-                <span className="text-3xl font-bold text-slate-300">
-                  {selectedLead.name ? selectedLead.name.charAt(0).toUpperCase() : 'U'}
-                </span>
-              )}
-            </div>
-            <h2 className="text-lg font-bold text-center text-slate-200">{selectedLead.name || 'Unknown Lead'}</h2>
-            <div className="flex items-center gap-2 mt-2 text-xs bg-[#0b141a] px-3 py-1.5 rounded-full border border-slate-700 text-emerald-400">
-              <FaPhoneAlt size={10} /> {selectedLead.phone}
-            </div>
-            {selectedLead?.waCallPermissionStatus === 'ALLOWED' && (
-              <button 
-                onClick={() => startOutboundCall && startOutboundCall({ lead: selectedLead, businessId: selectedLead?.batch?.businessId, campaignType: selectedLead?.campaignType || 'AFTER_SEMINAR' })}
-                className="w-full mt-3 py-2 px-3 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl font-bold text-xs flex items-center justify-center gap-2 shadow-lg shadow-emerald-900/40 transition-all hover:scale-[1.02]"
-              >
-                <FaPhoneAlt size={11} /> Call via WhatsApp (Allowed)
-              </button>
-            )}
           </div>
 
-          <div className="flex-1 overflow-y-auto p-4 custom-scrollbar bg-[#23303f]">
-            
-            {/* LEAD STATUS */}
-            <div className="bg-[#1a2430] p-4 rounded-xl border border-white/5 mb-4 shadow-sm">
-              <div className="flex justify-between items-center mb-3">
-                <h3 className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Lead Status</h3>
+          <div className="flex-1 min-h-0 overflow-y-auto p-4 custom-scrollbar space-y-3.5">
+            {/* 2. PROFILE HERO */}
+            <div className="flex flex-col items-center text-center">
+              <div className="relative mb-2.5">
+                {currentAvatarUrl ? (
+                  <img 
+                    src={currentAvatarUrl} 
+                    alt={displayName} 
+                    className="w-20 h-20 rounded-2xl object-cover shadow-lg border-2 border-slate-200 dark:border-white/10"
+                    onError={(e) => {
+                      e.currentTarget.style.display = 'none';
+                      if (e.currentTarget.nextElementSibling) {
+                        e.currentTarget.nextElementSibling.classList.remove('hidden');
+                      }
+                    }}
+                  />
+                ) : null}
+                <div className={`${currentAvatarUrl ? 'hidden ' : ''}w-20 h-20 rounded-2xl ${avatarColor.bg} text-white font-extrabold text-2xl flex items-center justify-center border border-white/10 shadow-lg`}>
+                  {avatarInitials}
+                </div>
+              </div>
+              <h2 className="text-base font-bold text-slate-900 dark:text-white leading-tight">
+                {selectedLead.name || 'Unknown Lead'}
+              </h2>
+              <p className="text-xs font-medium text-slate-500 dark:text-slate-400 mt-0.5">
+                {selectedLead.phone}
+              </p>
+              <p className="text-[11px] text-emerald-600 dark:text-emerald-400/90 font-semibold mt-1">
+                • Active After Seminar Lead
+              </p>
+              {selectedLead?.waCallPermissionStatus === 'ALLOWED' && (
+                <button 
+                  onClick={() => startOutboundCall && startOutboundCall({ lead: selectedLead, businessId: selectedLead?.batch?.businessId, campaignType: selectedLead?.campaignType || 'AFTER_SEMINAR' })}
+                  className="w-full mt-3 py-2 px-3 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl font-bold text-xs flex items-center justify-center gap-2 shadow-md transition-all active:scale-95"
+                >
+                  <FaPhoneAlt size={11} /> Call via WhatsApp (Allowed)
+                </button>
+              )}
+            </div>
+
+            {/* 3. REGISTERED ON WEB CARD */}
+            {loading ? (
+              <div className="h-24 rounded-2xl bg-slate-100 dark:bg-white/5 animate-pulse" />
+            ) : studentDetails?.isEnrolled && studentDetails?.student ? (
+              <div className="rounded-2xl border border-sky-200 dark:border-sky-500/20 bg-gradient-to-br from-sky-50 to-white dark:from-sky-500/10 dark:to-transparent p-3 space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-[10px] font-black uppercase tracking-wider text-sky-700 dark:text-sky-300 flex items-center gap-1.5">
+                    <FaCheckCircle size={12} /> Registered on web
+                  </span>
+                  <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${studentDetails.hasApprovedPayment ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300' : studentDetails.hasPendingPayment ? 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300' : 'bg-slate-100 text-slate-600 dark:bg-white/10 dark:text-slate-300'}`}>
+                    {studentDetails.hasApprovedPayment ? 'Paid student' : studentDetails.hasPendingPayment ? 'Payment pending' : 'No payment yet'}
+                  </span>
+                </div>
+                <div className="flex items-center gap-3">
+                  {(() => {
+                    const webPic = resolveAvatarUrl(studentDetails.student.image, selectedLead?.phone, axios.defaults.baseURL);
+                    return webPic
+                      ? <img src={webPic} alt="" className="w-11 h-11 rounded-xl object-cover border border-white shadow-xs" />
+                      : <div className={`w-11 h-11 rounded-xl ${avatarColor.bg} text-white font-bold flex items-center justify-center text-xs shadow-xs`}>{getInitials(`${studentDetails.student.firstName} ${studentDetails.student.lastName || ''}`)}</div>;
+                  })()}
+                  <div className="min-w-0 text-left">
+                    <div className="text-xs font-bold text-slate-900 dark:text-white truncate">{studentDetails.student.firstName} {studentDetails.student.lastName}</div>
+                    <div className="text-[11px] text-slate-500 truncate">{studentDetails.student.phone}{studentDetails.student.city ? ` · ${studentDetails.student.city}` : ''}</div>
+                  </div>
+                </div>
+
+                <div>
+                  <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">Enrolled programmes</div>
+                  {(() => {
+                    const uniqueEnrollments = studentDetails.student.payments?.reduce((acc, p) => {
+                      const key = `${p.businessId}_${p.batchId}_${p.classType || p.group?.classType || 1}`;
+                      if (!acc[key]) {
+                        acc[key] = { ...p, courses: p.courses ? [...p.courses] : [] };
+                      } else {
+                        if(p.courses) {
+                          const existingCourseIds = acc[key].courses.map(c => c.id);
+                          const newCourses = p.courses.filter(c => !existingCourseIds.includes(c.id));
+                          acc[key].courses = [...acc[key].courses, ...newCourses];
+                        }
+                      }
+                      return acc;
+                    }, {});
+                    const enrollList = uniqueEnrollments ? Object.values(uniqueEnrollments) : [];
+                    return enrollList.length === 0 ? (
+                      <div className="text-[11px] text-slate-500">Not enrolled in any programme yet</div>
+                    ) : (
+                      <div className="space-y-1.5">
+                        {enrollList.map((payment, idx) => (
+                          <div key={idx} className="p-2 rounded-xl bg-white dark:bg-slate-900/60 border border-slate-100 dark:border-white/5">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-[11px] font-bold text-slate-800 dark:text-slate-100 truncate">{payment.batch?.name || 'Batch'}</span>
+                              <span className={`text-[9.5px] font-bold px-1.5 py-0.5 rounded-full shrink-0 ${payment.classType === 2 || payment.group?.classType === 2 ? 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300' : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300'}`}>
+                                {payment.classType === 2 || payment.group?.classType === 2 ? 'Paper' : 'Theory'}
+                              </span>
+                            </div>
+                            <div className="text-[10.5px] text-slate-500 truncate">{payment.business?.name}</div>
+                            {payment.courses?.length > 0 && (
+                              <div className="flex flex-wrap gap-1 mt-1">
+                                {payment.courses.map(c => <span key={c.id} className="text-[9.5px] font-semibold px-1.5 py-0.5 rounded bg-slate-100 dark:bg-white/10 text-slate-600 dark:text-slate-300">{c.name}</span>)}
+                              </div>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    );
+                  })()}
+                </div>
+
+                <div className="flex gap-2">
+                  <button type="button" onClick={handleGhostLogin} className="flex-1 py-1.5 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-[11px] font-semibold transition-all">Ghost login</button>
+                  <button type="button" onClick={() => setShowResetModal(true)} className="flex-1 py-1.5 bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-white rounded-lg text-[11px] font-semibold transition-all">Reset password</button>
+                </div>
+              </div>
+            ) : (
+              <div className="rounded-2xl border border-dashed border-slate-300 dark:border-white/10 p-3 text-center">
+                <div className="text-[11px] font-bold text-slate-600 dark:text-slate-300">Not registered on the website</div>
+                <div className="text-[10.5px] text-slate-500 mt-0.5">No web account uses this WhatsApp number yet.</div>
+              </div>
+            )}
+
+            {/* 4. LEAD STATUS */}
+            <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-white/5 space-y-2.5">
+              <div className="flex justify-between items-center">
+                <h3 className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest">Lead Status</h3>
                 {selectedLead.isBlocked && (
-                  <span className="bg-red-500/20 text-red-400 text-[9px] font-black uppercase px-2 py-0.5 rounded border border-red-500/30 flex items-center gap-1">
+                  <span className="bg-rose-500/15 text-rose-600 dark:text-rose-400 text-[9px] font-black uppercase px-2 py-0.5 rounded border border-rose-300 dark:border-rose-500/30 flex items-center gap-1">
                     <FaBan size={8}/> Blocked
                   </span>
                 )}
               </div>
-              <div className="flex justify-between items-center mb-3">
-                <span className="text-sm font-medium text-slate-400">Phase</span>
-                <span className="text-xs font-bold text-emerald-500">Phase {selectedLead.phase}</span>
+              <div className="flex justify-between items-center text-xs">
+                <span className="text-slate-500 dark:text-slate-400 font-medium">Phase</span>
+                <span className="font-bold text-emerald-600 dark:text-emerald-400">Phase {selectedLead.phase}</span>
               </div>
-              <div className="flex justify-between items-center mb-3">
-                <span className="text-sm font-medium text-slate-400">Call Status</span>
-                <span className="text-sm font-semibold capitalize text-slate-300">{selectedLead.callStatus}</span>
+              <div className="flex justify-between items-center text-xs">
+                <span className="text-slate-500 dark:text-slate-400 font-medium">Call Status</span>
+                <span className="font-semibold capitalize text-slate-800 dark:text-slate-200">{selectedLead.callStatus}</span>
               </div>
 
-              {/* 🔥 INQUIRY TAB MOVER 🔥 */}
+              {/* Inquiry Tab Mover */}
               {(() => {
                 const isCurrentBatchLocked = Boolean(selectedLead?.batchId && lockedBatchesMap[selectedLead.batchId]);
                 return (
-                  <div className="flex flex-col gap-1.5 pt-3 border-t border-slate-700/50 mt-2">
+                  <div className="flex flex-col gap-1.5 pt-2.5 border-t border-slate-200 dark:border-white/5">
                     <div className="flex justify-between items-center">
-                      <span className="text-xs font-medium text-slate-400">Inquiry Tab</span>
+                      <span className="text-xs font-medium text-slate-500 dark:text-slate-400">Inquiry Tab</span>
                       <select 
                         value={selectedLead.inquiryType || 'NEW_INQ'}
                         onChange={handleInquiryTypeChange}
                         className={`text-[10px] font-bold border rounded-lg px-2 py-1.5 outline-none cursor-pointer uppercase tracking-wider ${
                           isCurrentBatchLocked && (selectedLead.inquiryType === 'OPEN_SEMINAR' || selectedLead.inquiryType === 'NORMAL')
-                            ? 'bg-rose-950/60 border-rose-500/50 text-rose-300'
-                            : 'bg-[#0f172a] text-emerald-400 border-slate-600'
+                            ? 'bg-rose-50 text-rose-700 border-rose-300 dark:bg-rose-950/60 dark:border-rose-500/50 dark:text-rose-300'
+                            : 'bg-white text-slate-800 border-slate-300 dark:bg-slate-900 dark:text-emerald-400 dark:border-white/10'
                         }`}
                       >
                         <option value="NEW_INQ">New Inbox</option>
                         <option 
                           value="OPEN_SEMINAR" 
                           disabled={isCurrentBatchLocked && selectedLead.inquiryType !== 'OPEN_SEMINAR'}
-                          className={isCurrentBatchLocked && selectedLead.inquiryType !== 'OPEN_SEMINAR' ? 'text-slate-500 bg-slate-900 opacity-40' : ''}
+                          className={isCurrentBatchLocked && selectedLead.inquiryType !== 'OPEN_SEMINAR' ? 'text-slate-400 bg-slate-100 dark:text-slate-500 dark:bg-slate-900 opacity-40' : ''}
                         >
                           {isCurrentBatchLocked && selectedLead.inquiryType !== 'OPEN_SEMINAR' ? '🔒 Open Seminar (Locked)' : 'Open Seminar'}
                         </option>
@@ -330,7 +432,7 @@ export default function RightSidePanel({ selectedLead, activeMode, activeBusines
                       </select>
                     </div>
                     {isCurrentBatchLocked && (
-                      <span className="text-[10px] text-rose-400 font-bold flex items-center gap-1 bg-rose-500/10 px-2 py-1 rounded-lg border border-rose-500/20">
+                      <span className="text-[10px] text-rose-600 dark:text-rose-400 font-bold flex items-center gap-1 bg-rose-50 dark:bg-rose-500/10 px-2 py-1 rounded-lg border border-rose-200 dark:border-rose-500/20">
                         <FaLock size={9} /> Open Seminar Campaign Locked for Batch
                       </span>
                     )}
@@ -339,9 +441,74 @@ export default function RightSidePanel({ selectedLead, activeMode, activeBusines
               })()}
             </div>
 
-            {/* 🔥 QUICK LEAD ACTIONS (BLOCK / UNBLOCK) 🔥 */}
-            <div className="bg-[#1a2430] p-4 rounded-xl border border-white/5 mb-4 shadow-sm">
-              <h3 className="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-3">Security & Access</h3>
+            {/* 5. BATCH ALLOCATION */}
+            {(() => {
+              const isLeadInOpenSem = selectedLead?.inquiryType === 'OPEN_SEMINAR' || selectedLead?.inquiryType === 'NORMAL';
+              const isSelectedBatchLocked = Boolean(selectedBatchToAssign && lockedBatchesMap[selectedBatchToAssign]);
+              const shouldDisableAllocation = isLeadInOpenSem && isSelectedBatchLocked;
+
+              return (
+                <div className={`p-3.5 rounded-2xl border space-y-2.5 transition-all ${
+                  shouldDisableAllocation ? 'bg-rose-50 dark:bg-rose-950/20 border-rose-300 dark:border-rose-500/30' : 'bg-slate-50 dark:bg-slate-800/40 border-slate-200 dark:border-white/5'
+                }`}>
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest flex items-center gap-1.5">
+                      <FaLayerGroup size={10} /> Allocate to Batch
+                    </h3>
+                    {shouldDisableAllocation && (
+                      <span className="text-[9px] font-black uppercase text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-500/20 px-1.5 py-0.5 rounded border border-rose-300 dark:border-rose-500/30 flex items-center gap-1">
+                        <FaLock size={8} /> Locked
+                      </span>
+                    )}
+                  </div>
+                  <select 
+                    value={selectedBatchToAssign} 
+                    onChange={(e) => setSelectedBatchToAssign(e.target.value)}
+                    className={`w-full p-2 text-xs bg-white dark:bg-slate-900 border rounded-xl outline-none transition-colors ${
+                      shouldDisableAllocation 
+                        ? 'border-rose-300 dark:border-rose-500/50 text-rose-600 dark:text-rose-300' 
+                        : 'border-slate-300 dark:border-white/10 text-slate-800 dark:text-slate-200 focus:border-emerald-500'
+                    }`}
+                  >
+                    <option value="">-- Unassigned (Select Batch) --</option>
+                    {displayBatches.map(b => {
+                      const isLocked = Boolean(lockedBatchesMap[b.id]);
+                      return (
+                        <option 
+                          key={b.id} 
+                          value={b.id}
+                          className={isLocked ? 'text-rose-600 dark:text-rose-400 bg-slate-50 dark:bg-slate-900' : 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-200'}
+                        >
+                          {b.name} {isLocked ? '🔒 [Open Sem Locked]' : ''}
+                        </option>
+                      );
+                    })}
+                  </select>
+
+                  {shouldDisableAllocation && (
+                    <p className="text-[10px] text-rose-600 dark:text-rose-400/90 leading-snug">
+                      ⚠️ Opening Seminar campaign for this batch is locked. Open Seminar lead allocations are disabled.
+                    </p>
+                  )}
+
+                  <button 
+                    onClick={handleAssignBatch}
+                    disabled={isAssigningBatch || shouldDisableAllocation}
+                    className={`w-full font-bold py-2 rounded-xl text-xs transition-all shadow-md flex items-center justify-center gap-1.5 ${
+                      shouldDisableAllocation
+                        ? 'bg-slate-200 text-slate-400 dark:bg-slate-800 dark:text-slate-500 border border-slate-300 dark:border-slate-700 opacity-50 cursor-not-allowed pointer-events-none'
+                        : 'bg-emerald-600 hover:bg-emerald-500 text-white disabled:opacity-50'
+                    }`}
+                  >
+                    {isAssigningBatch ? 'Saving...' : shouldDisableAllocation ? '🔒 Campaign Locked' : 'Save Batch'}
+                  </button>
+                </div>
+              );
+            })()}
+
+            {/* 6. SECURITY & ACCESS */}
+            <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-white/5 space-y-2.5">
+              <h3 className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest">Security & Access</h3>
               {selectedLead.isBlocked ? (
                 <button 
                   onClick={async () => {
@@ -356,7 +523,7 @@ export default function RightSidePanel({ selectedLead, activeMode, activeBusines
                       toast.error("Failed to unblock");
                     }
                   }}
-                  className="w-full bg-red-600/20 hover:bg-red-600 text-red-400 hover:text-white border border-red-500/30 font-bold py-2 rounded-xl text-xs flex items-center justify-center gap-2 transition-all"
+                  className="w-full bg-rose-500/10 hover:bg-rose-600 text-rose-600 hover:text-white dark:bg-rose-600/20 dark:hover:bg-rose-600 dark:text-rose-400 dark:hover:text-white border border-rose-300 dark:border-rose-500/30 font-bold py-2 rounded-xl text-xs flex items-center justify-center gap-2 transition-all shadow-xs"
                 >
                   <FaBan size={12}/> Unblock Phone Number
                 </button>
@@ -375,162 +542,10 @@ export default function RightSidePanel({ selectedLead, activeMode, activeBusines
                       toast.error("Failed to block");
                     }
                   }}
-                  className="w-full bg-slate-800 hover:bg-red-600/20 text-slate-400 hover:text-red-400 border border-slate-700 hover:border-red-500/30 font-bold py-2 rounded-xl text-xs flex items-center justify-center gap-2 transition-all"
+                  className="w-full bg-white hover:bg-rose-50 text-slate-700 hover:text-rose-700 border border-slate-300 hover:border-rose-300 dark:bg-slate-800 dark:hover:bg-rose-600/20 dark:text-slate-300 dark:hover:text-rose-400 dark:border-white/10 dark:hover:border-rose-500/30 font-bold py-2 rounded-xl text-xs flex items-center justify-center gap-2 transition-all shadow-xs"
                 >
                   <FaBan size={12}/> Block Phone Number
                 </button>
-              )}
-            </div>
-
-            {/* 🔥 BATCH ALLOCATION SECTION 🔥 */}
-            {(() => {
-              const isLeadInOpenSem = selectedLead?.inquiryType === 'OPEN_SEMINAR' || selectedLead?.inquiryType === 'NORMAL';
-              const isSelectedBatchLocked = Boolean(selectedBatchToAssign && lockedBatchesMap[selectedBatchToAssign]);
-              const shouldDisableAllocation = isLeadInOpenSem && isSelectedBatchLocked;
-
-              return (
-                <div className={`p-4 rounded-xl border border-white/5 mb-4 shadow-sm transition-all ${
-                  shouldDisableAllocation ? 'bg-red-950/20 border-red-500/30' : 'bg-[#1a2430]'
-                }`}>
-                  <div className="flex items-center justify-between mb-3">
-                    <h3 className="text-[10px] font-bold text-slate-500 uppercase tracking-widest flex items-center gap-2">
-                      <FaLayerGroup /> Allocate to Batch
-                    </h3>
-                    {shouldDisableAllocation && (
-                      <span className="text-[9px] font-black uppercase text-rose-400 bg-rose-500/20 px-1.5 py-0.5 rounded border border-rose-500/30 flex items-center gap-1">
-                        <FaLock size={8} /> Open Sem Locked
-                      </span>
-                    )}
-                  </div>
-                  <select 
-                    value={selectedBatchToAssign} 
-                    onChange={(e) => setSelectedBatchToAssign(e.target.value)}
-                    className={`w-full mb-3 p-2 text-xs bg-[#0f172a] border rounded-lg outline-none transition-colors ${
-                      shouldDisableAllocation 
-                        ? 'border-red-500/50 text-red-300' 
-                        : 'border-slate-700 text-slate-300 focus:border-emerald-600'
-                    }`}
-                  >
-                    <option value="">-- Unassigned (Select Batch) --</option>
-                    {displayBatches.map(b => {
-                      const isLocked = Boolean(lockedBatchesMap[b.id]);
-                      return (
-                        <option 
-                          key={b.id} 
-                          value={b.id}
-                          className={isLocked ? 'text-rose-400 bg-slate-900' : ''}
-                        >
-                          {b.name} {isLocked ? '🔒 [Open Sem Locked]' : ''}
-                        </option>
-                      );
-                    })}
-                  </select>
-
-                  {shouldDisableAllocation && (
-                    <p className="text-[10px] text-rose-400/90 mb-2.5 leading-snug">
-                      ⚠️ Opening Seminar campaign for this batch is locked. Open Seminar lead allocations are disabled.
-                    </p>
-                  )}
-
-                  <button 
-                    onClick={handleAssignBatch}
-                    disabled={isAssigningBatch || shouldDisableAllocation}
-                    className={`w-full font-bold py-2 rounded-lg text-xs transition-all shadow-md flex items-center justify-center gap-1.5 ${
-                      shouldDisableAllocation
-                        ? 'bg-slate-800 text-slate-500 border border-slate-700 opacity-40 cursor-not-allowed pointer-events-none'
-                        : 'bg-emerald-600 hover:bg-emerald-500 text-white disabled:opacity-50'
-                    }`}
-                  >
-                    {isAssigningBatch ? 'Saving...' : shouldDisableAllocation ? '🔒 Campaign Locked' : 'Save Batch'}
-                  </button>
-                </div>
-              );
-            })()}
-
-            {/* SYSTEM RECORDS */}
-            <div className="bg-[#1a2430] p-4 rounded-xl border border-white/5 shadow-sm">
-              <h3 className="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-4">System Records</h3>
-              
-              {loading ? (
-                <div className="animate-pulse flex flex-col gap-2">
-                  <div className="h-4 bg-slate-700 rounded w-3/4"></div>
-                  <div className="h-4 bg-slate-700 rounded w-1/2"></div>
-                </div>
-              ) : studentDetails?.isEnrolled ? (
-                <div className="space-y-4">
-                    <div className="flex items-center gap-2 text-emerald-500 font-bold bg-emerald-900/20 p-2.5 rounded-lg border border-emerald-900/50 text-xs">
-                        <FaCheckCircle size={14}/> Registered Student
-                    </div>
-
-                    <div className="space-y-2.5">
-                        <div className="text-xs">
-                            <span className="text-slate-500 block mb-0.5">Full Name & ID</span>
-                            <span className="text-slate-200 font-semibold">{studentDetails.student.firstName} {studentDetails.student.lastName} (ID: {studentDetails.student.id})</span>
-                        </div>
-                        <div className="text-xs">
-                            <span className="text-slate-500 block mb-0.5"><FaMapMarkerAlt className="inline mr-1"/> Address</span>
-                            <span className="text-slate-300">{studentDetails.student.addressHouseNo}, {studentDetails.student.addressStreet}, {studentDetails.student.city}</span>
-                        </div>
-                        
-                        {(() => {
-                            const uniqueEnrollments = studentDetails.student.payments?.reduce((acc, p) => {
-                                const key = `${p.businessId}_${p.batchId}_${p.classType || p.group?.classType || 1}`;
-                                if (!acc[key]) {
-                                    acc[key] = { ...p, courses: p.courses ? [...p.courses] : [] };
-                                } else {
-                                    if(p.courses) {
-                                        const existingCourseIds = acc[key].courses.map(c => c.id);
-                                        const newCourses = p.courses.filter(c => !existingCourseIds.includes(c.id));
-                                        acc[key].courses = [...acc[key].courses, ...newCourses];
-                                    }
-                                }
-                                return acc;
-                            }, {});
-                            return uniqueEnrollments ? Object.values(uniqueEnrollments).map((payment, idx) => (
-                                <div key={idx} className={idx > 0 ? "mt-4" : ""}>
-                                    <div className="text-xs mt-3 pt-3 border-t border-slate-700">
-                                        <div className="flex items-center justify-between mb-0.5">
-                                            <span className="text-slate-500"><FaGraduationCap className="inline mr-1"/> Enrollment #{idx + 1}</span>
-                                            {payment.classType === 2 || payment.group?.classType === 2 ? (
-                                                <span className="text-[9px] bg-amber-950 text-amber-300 border border-amber-500/40 px-2 py-0.5 rounded-full font-bold">📝 Paper Class</span>
-                                            ) : (
-                                                <span className="text-[9px] bg-blue-950 text-blue-300 border border-blue-500/40 px-2 py-0.5 rounded-full font-bold">📘 Theory Class</span>
-                                            )}
-                                        </div>
-                                        <span className="text-blue-300 font-bold block">{payment.business?.name}</span>
-                                        <span className="text-slate-400 block">{payment.batch?.name}</span>
-                                    </div>
-                                    <div className="text-xs mt-2">
-                                        <span className="text-slate-500 block mb-0.5">Enrolled Subjects</span>
-                                        <div className="flex flex-wrap gap-1 mt-1">
-                                            {payment.courses?.map(c => (
-                                                <span key={c.id} className="bg-slate-800 px-2 py-1 rounded text-[10px] text-slate-300 border border-slate-700">{c.name}</span>
-                                            ))}
-                                        </div>
-                                    </div>
-                                    <div className="text-xs mt-3">
-                                        <span className="text-slate-500 block mb-0.5"><FaCreditCard className="inline mr-1"/> Payment Option</span>
-                                        <span className="text-emerald-400 font-semibold">{getPaymentOption(payment)}</span>
-                                    </div>
-                                </div>
-                            )) : null;
-                        })()}
-                    </div>
-
-                    <div className="pt-4 mt-2 border-t border-slate-700 space-y-2">
-                        <button onClick={handleGhostLogin} className="w-full bg-blue-600/20 hover:bg-blue-600 text-blue-400 hover:text-white border border-blue-500/30 font-bold py-2 rounded-xl text-xs flex items-center justify-center gap-2 transition-all">
-                            <FaUserSecret size={14}/> Ghost Login
-                        </button>
-                        <button onClick={() => setShowResetModal(true)} className="w-full bg-amber-500/10 hover:bg-amber-500 text-amber-500 hover:text-white border border-amber-500/30 font-bold py-2 rounded-xl text-xs flex items-center justify-center gap-2 transition-all">
-                            <FaKey size={12}/> Reset Password
-                        </button>
-                    </div>
-                </div>
-              ) : (
-                <div className="flex items-start gap-3 text-amber-500 font-medium bg-[#3a2512]/30 p-3 rounded-lg border border-[#3a2512] text-xs leading-relaxed shadow-inner">
-                  <FaTimesCircle className="shrink-0 text-base mt-0.5" /> 
-                  Not registered in the main system yet.
-                </div>
               )}
             </div>
           </div>
@@ -538,14 +553,14 @@ export default function RightSidePanel({ selectedLead, activeMode, activeBusines
       )}
 
       {showResetModal && (
-         <div className="absolute inset-0 z-50 bg-[#0f172a]/95 backdrop-blur-sm flex items-center justify-center p-4">
-             <div className="bg-[#1e293b] border border-slate-700 rounded-2xl p-5 w-full shadow-2xl">
-                 <div className="flex justify-between items-center mb-4">
-                     <h3 className="text-sm font-bold text-amber-500 flex items-center gap-2"><FaKey/> Reset Password</h3>
-                     <button onClick={()=>setShowResetModal(false)} className="text-slate-500 hover:text-white"><FaTimes/></button>
+         <div className="absolute inset-0 z-50 bg-[#0f172a]/80 backdrop-blur-sm flex items-center justify-center p-4">
+             <div className="bg-white dark:bg-[#1e293b] border border-slate-200 dark:border-slate-700 rounded-2xl p-5 w-full max-w-sm shadow-2xl">
+                 <div className="flex justify-between items-center mb-4 border-b border-slate-200 dark:border-slate-700 pb-2">
+                     <h3 className="text-sm font-bold text-amber-600 dark:text-amber-500 flex items-center gap-2"><FaKey/> Reset Password</h3>
+                     <button onClick={()=>setShowResetModal(false)} className="text-slate-400 hover:text-slate-700 dark:text-slate-500 dark:hover:text-white"><FaTimes/></button>
                  </div>
                  <form onSubmit={handleResetPassword}>
-                     <input type="text" value={newPassword} onChange={e=>setNewPassword(e.target.value)} placeholder="Enter new password" required className="w-full bg-[#0f172a] border border-slate-700 text-white rounded-lg p-3 mb-4 text-sm outline-none focus:border-amber-500" />
+                     <input type="text" value={newPassword} onChange={e=>setNewPassword(e.target.value)} placeholder="Enter new password" required className="w-full bg-slate-50 dark:bg-[#0f172a] border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white rounded-lg p-3 mb-4 text-sm outline-none focus:border-amber-500" />
                      <button type="submit" className="w-full bg-amber-600 hover:bg-amber-500 text-white font-bold py-2.5 rounded-lg text-sm shadow-lg">Confirm Reset</button>
                  </form>
              </div>

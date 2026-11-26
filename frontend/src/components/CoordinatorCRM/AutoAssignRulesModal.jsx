@@ -66,7 +66,11 @@ export default function AutoAssignRulesModal({ coordinators = [], onClose, onSav
   };
 
   return createPortal(
-    <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-[200] p-4" onClick={onClose}>
+    <div 
+      className="modal-backdrop dark-preserve fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-[200] p-4" 
+      style={{ backgroundColor: 'rgba(15, 23, 42, 0.70)', backdropFilter: 'blur(5px)', WebkitBackdropFilter: 'blur(5px)' }}
+      onClick={onClose}
+    >
       <div className="bg-white dark:bg-slate-900 rounded-3xl max-w-lg w-full max-h-[85vh] flex flex-col border border-slate-200 dark:border-slate-800 shadow-2xl" onClick={(e) => e.stopPropagation()}>
         <div className="p-5 pb-3 flex items-start justify-between gap-3 border-b border-slate-100 dark:border-white/5">
           <div>

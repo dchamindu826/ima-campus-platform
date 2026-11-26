@@ -1,15 +1,16 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import axios from '../../api/axios';
-import { PhoneCall, Loader, PieChart, Target, Calendar, PhoneForwarded, Megaphone, Activity, Repeat, Search, Loader2 } from 'lucide-react';
+import { PhoneCall, Loader, PieChart, Target, Calendar, PhoneForwarded, Megaphone, Activity, Repeat, Search, Loader2, LayoutGrid, List, Eye } from 'lucide-react';
 import toast from 'react-hot-toast';
 import LeadCallCard from '../CallCenter/LeadCallCard';
+import LeadCallTableRow from './LeadCallTableRow';
 import ChatArea from './ChatArea';
 import RightSidePanel from './RightSidePanel';
 import ContactSidebar from './ContactSidebar';
 import { FaTimes, FaBell, FaSave, FaTrash, FaCheckCircle } from 'react-icons/fa';
 
-export default function StaffCampaignExecution({ filters, redirectLead }) {
+export default function StaffCampaignExecution({ filters, redirectLead, ghostStaffId, ghostStaffName }) {
   const currentUserId = JSON.parse(localStorage.getItem('user'))?.id;
   const rawRole = JSON.parse(localStorage.getItem('user'))?.role || '';
   
@@ -20,6 +21,7 @@ export default function StaffCampaignExecution({ filters, redirectLead }) {
   const [currentPage, setCurrentPage] = useState(1);
   const ITEMS_PER_PAGE = 20;
 
+  const [viewMode, setViewMode] = useState(() => localStorage.getItem('freeSem_callCampaignViewMode') || 'TILES');
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
 
@@ -36,7 +38,7 @@ export default function StaffCampaignExecution({ filters, redirectLead }) {
 
   useEffect(() => {
     fetchAssignedLeads();
-  }, [filters?.selectedBusiness, filters?.selectedBatch]);
+  }, [filters?.selectedBusiness, filters?.selectedBatch, ghostStaffId]);
 
   useEffect(() => {
     if (redirectLead) {
@@ -57,7 +59,7 @@ export default function StaffCampaignExecution({ filters, redirectLead }) {
         headers: { Authorization: `Bearer ${token}` },
         params: {
           tab: 'ASSIGNED',
-          staffId: currentUserId,
+          staffId: ghostStaffId || currentUserId,
           loggedUserRole: rawRole,
           businessId: filters?.selectedBusiness || '',
           batchId: filters?.selectedBatch || '',
@@ -91,15 +93,18 @@ export default function StaffCampaignExecution({ filters, redirectLead }) {
       
       setLeads(prev => prev.map(l => {
         if (l.id === leadId) {
-          let newPhase = l.phase;
+          let newPhase = l.phase || 1;
           const statusLower = data.callOutcome.toLowerCase();
+          
           if (statusLower === 'no_answer') {
-            if (l.phase === 1) newPhase = 2;
-            else if (l.phase === 2) newPhase = 3;
+            if (newPhase === 1) newPhase = 2;
+            else if (newPhase === 2) newPhase = 3;
+            // Phase 3 remains phase 3
           }
+          // answered and reject remain in their current phase
           
           let finalCallStatus = statusLower;
-          if (newPhase !== l.phase) {
+          if (newPhase !== (l.phase || 1)) {
             finalCallStatus = 'pending';
           }
 
@@ -222,6 +227,29 @@ export default function StaffCampaignExecution({ filters, redirectLead }) {
 
   return (
     <div className="fade-in w-full h-full pb-10 custom-scrollbar overflow-y-auto">
+      {/* Ghost Mode Inspection Banner (if manager is viewing staff view) */}
+      {ghostStaffId && (
+        <div className="mb-4 bg-gradient-to-r from-indigo-950/70 via-purple-950/60 to-indigo-950/70 border border-indigo-500/40 rounded-2xl p-3 px-4 flex items-center justify-between text-xs shadow-lg animate-fade-in">
+          <div className="flex items-center gap-3">
+            <div className="w-8 h-8 rounded-xl bg-indigo-500/20 text-indigo-300 flex items-center justify-center font-bold shadow-inner">
+              <Eye size={16} />
+            </div>
+            <div>
+              <span className="font-bold text-white tracking-wide flex items-center gap-2">
+                Ghost Mode Inspection
+                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+              </span>
+              <p className="text-[11px] text-indigo-200/80">
+                Viewing live campaign workspace as: <span className="font-black text-white">{ghostStaffName || `Staff ID ${ghostStaffId}`}</span>
+              </p>
+            </div>
+          </div>
+          <span className="px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider bg-indigo-500/20 text-indigo-300 border border-indigo-500/40">
+            Staff View Fidelity
+          </span>
+        </div>
+      )}
+
       {/* Top Bar matching CallCenter detail view */}
       <div className="bg-white/5 border border-white/10 p-6 rounded-3xl mb-6 backdrop-blur-sm shadow-xl">
         <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-6">
@@ -249,9 +277,9 @@ export default function StaffCampaignExecution({ filters, redirectLead }) {
         </div>
       </div>
 
-      {/* Search & Filter Bar */}
-      <div className="flex flex-col md:flex-row gap-4 mb-6">
-        <div className="flex-1 relative">
+      {/* Search & Filter Bar + View Mode Switcher */}
+      <div className="flex flex-col md:flex-row gap-3 mb-6 items-center">
+        <div className="flex-1 w-full relative">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={18} />
           <input 
             type="text" 
@@ -261,10 +289,11 @@ export default function StaffCampaignExecution({ filters, redirectLead }) {
             className="w-full bg-white/5 border border-white/10 rounded-xl py-3 pl-10 pr-4 text-sm text-white placeholder-slate-500 outline-none focus:border-emerald-500/50 transition-all shadow-inner"
           />
         </div>
+
         <select
           value={statusFilter}
           onChange={e => { setStatusFilter(e.target.value); setCurrentPage(1); }}
-          className="bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-sm text-white outline-none focus:border-emerald-500/50 transition-all shadow-inner cursor-pointer min-w-[200px]"
+          className="bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-sm text-white outline-none focus:border-emerald-500/50 transition-all shadow-inner cursor-pointer w-full md:w-auto min-w-[180px]"
         >
           <option value="ALL" className="bg-slate-900 text-white">All Statuses</option>
           <option value="PENDING" className="bg-slate-900 text-white">Pending</option>
@@ -272,6 +301,32 @@ export default function StaffCampaignExecution({ filters, redirectLead }) {
           <option value="NO_ANSWER" className="bg-slate-900 text-rose-400">No Answer</option>
           <option value="REJECT" className="bg-slate-900 text-red-500">Reject</option>
         </select>
+
+        {/* View Switcher: Tiles vs Table */}
+        <div className="flex items-center gap-1 bg-white/5 border border-white/10 rounded-xl p-1 shrink-0 self-stretch md:self-auto">
+          <button
+            type="button"
+            onClick={() => { setViewMode('TILES'); localStorage.setItem('freeSem_callCampaignViewMode', 'TILES'); }}
+            className={`flex-1 md:flex-none px-3.5 py-2 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
+              viewMode === 'TILES'
+                ? 'bg-emerald-500 text-slate-950 shadow-md font-black'
+                : 'text-slate-400 hover:text-white hover:bg-white/5'
+            }`}
+          >
+            <LayoutGrid size={14} /> Tiles
+          </button>
+          <button
+            type="button"
+            onClick={() => { setViewMode('TABLE'); localStorage.setItem('freeSem_callCampaignViewMode', 'TABLE'); }}
+            className={`flex-1 md:flex-none px-3.5 py-2 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
+              viewMode === 'TABLE'
+                ? 'bg-emerald-500 text-slate-950 shadow-md font-black'
+                : 'text-slate-400 hover:text-white hover:bg-white/5'
+            }`}
+          >
+            <List size={14} /> Table
+          </button>
+        </div>
       </div>
 
       <div className="flex gap-6">
@@ -299,8 +354,8 @@ export default function StaffCampaignExecution({ filters, redirectLead }) {
           })}
         </div>
 
-        {/* Main Leads Grid */}
-        <div className="flex-1">
+        {/* Main Leads Area */}
+        <div className="flex-1 min-w-0">
           {loading ? (
             <div className="flex items-center justify-center py-20">
               <Loader className="animate-spin text-emerald-500 text-4xl" />
@@ -311,27 +366,67 @@ export default function StaffCampaignExecution({ filters, redirectLead }) {
               <h3 className="text-xl font-bold text-slate-400">No Leads Found</h3>
               <p className="text-slate-500 mt-2">There are no leads in Phase {activePhase} for your current filters.</p>
             </div>
-          ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-                {paginatedLeads.map((lead, index) => (
-                    <LeadCallCard 
-                      key={lead.id} 
-                      lead={{
-                        ...lead,
-                        businessId: lead.businessId || lead.batch?.businessId || filters?.selectedBusiness,
-                        batch: lead.batch ? {
-                          ...lead.batch,
-                          businessId: lead.batch?.businessId || lead.businessId || filters?.selectedBusiness
-                        } : { businessId: filters?.selectedBusiness }
-                      }} 
-                      activeRound={activePhase}
-                      index={(currentPage - 1) * ITEMS_PER_PAGE + index} 
-                      onSave={handleSaveLead}
-                      onOpenChat={handleOpenChat}
-                      onOpenReminder={handleOpenReminderModal}
-                    />
-                ))}
+          ) : viewMode === 'TABLE' ? (
+            /* Table View */
+            <div className="bg-slate-900/60 border border-white/10 rounded-2xl overflow-hidden shadow-xl">
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-[#0F172A]/80 border-b border-white/10 text-slate-400 uppercase text-[10px] tracking-wider">
+                    <tr>
+                      <th className="px-3 py-3 text-center">#</th>
+                      <th className="px-3 py-3">Lead / Student</th>
+                      <th className="px-2 py-3">Method</th>
+                      <th className="px-2 py-3">Outcome</th>
+                      <th className="px-2 py-3 text-center">Attempts</th>
+                      <th className="px-2 py-3">Remarks</th>
+                      <th className="px-3 py-3 text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {paginatedLeads.map((lead, index) => (
+                      <LeadCallTableRow 
+                        key={lead.id} 
+                        lead={{
+                          ...lead,
+                          businessId: lead.businessId || lead.batch?.businessId || filters?.selectedBusiness,
+                          batch: lead.batch ? {
+                            ...lead.batch,
+                            businessId: lead.batch?.businessId || lead.businessId || filters?.selectedBusiness
+                          } : { businessId: filters?.selectedBusiness }
+                        }} 
+                        activeRound={activePhase}
+                        index={(currentPage - 1) * ITEMS_PER_PAGE + index} 
+                        onSave={handleSaveLead}
+                        onOpenChat={handleOpenChat}
+                        onInitiateCall={() => handleOpenChat(lead)}
+                      />
+                    ))}
+                  </tbody>
+                </table>
               </div>
+            </div>
+          ) : (
+            /* Tiles View */
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+              {paginatedLeads.map((lead, index) => (
+                <LeadCallCard 
+                  key={lead.id} 
+                  lead={{
+                    ...lead,
+                    businessId: lead.businessId || lead.batch?.businessId || filters?.selectedBusiness,
+                    batch: lead.batch ? {
+                      ...lead.batch,
+                      businessId: lead.batch?.businessId || lead.businessId || filters?.selectedBusiness
+                    } : { businessId: filters?.selectedBusiness }
+                  }} 
+                  activeRound={activePhase}
+                  index={(currentPage - 1) * ITEMS_PER_PAGE + index} 
+                  onSave={handleSaveLead}
+                  onOpenChat={handleOpenChat}
+                  onOpenReminder={handleOpenReminderModal}
+                />
+              ))}
+            </div>
           )}
 
           {/* Pagination */}

@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from 'react';
-import { FaWhatsapp, FaFilter, FaRobot, FaPowerOff } from 'react-icons/fa';
+import { FaWhatsapp, FaFilter, FaRobot, FaPowerOff, FaCheckSquare } from 'react-icons/fa';
 import axios from '../../api/axios';
 import toast from 'react-hot-toast';
 import useLocalStorageState from '../../hooks/useLocalStorageState';
+import BulkAssignModal from '../CoordinatorCRM/BulkAssignModal';
 
 // CRM Folder Imports
 import AfterSeminarContactSidebar from './CRM/AfterSeminarContactSidebar';
@@ -24,6 +25,9 @@ export default function AfterSeminarDashboard() {
 
   const [isFollowUpOn, setIsFollowUpOn] = useState(false);
   const [isOpenSemOn, setIsOpenSemOn] = useState(false);
+
+  const [showBulkAssignModal, setShowBulkAssignModal] = useState(false);
+  const [coordinators, setCoordinators] = useState([]);
 
   useEffect(() => {
     const storedUser = localStorage.getItem('user');
@@ -155,6 +159,35 @@ export default function AfterSeminarDashboard() {
     }
   };
 
+  const fetchCoordinators = async () => {
+    try {
+      const token = localStorage.getItem('token');
+      const staffRes = await axios.get('/admin/staff', { headers: { Authorization: `Bearer ${token}` } });
+      let coords = (staffRes.data || []).filter(s => {
+        const role = String(s.role || '').toUpperCase();
+        const dept = String(s.department || '').toUpperCase();
+        return dept.includes('COORDINAT') || role.includes('COORDINAT') || role.includes('CALLER') || role.includes('STAFF');
+      });
+      if (activeBusinessId && activeBusinessId !== 'ALL') {
+        const curBiz = businesses.find(b => String(b.id) === String(activeBusinessId));
+        const bizName = curBiz?.name || '';
+        coords = coords.filter(c => {
+          const cBizList = String(c.businessType || '').toLowerCase().split(',').map(b => b.trim());
+          const selBizId = String(activeBusinessId).toLowerCase().trim();
+          const selBizName = String(bizName).toLowerCase().trim();
+          return cBizList.includes('all') || cBizList.includes(selBizId) || cBizList.some(biz => biz.includes(selBizName)) || String(c.businessId) === String(activeBusinessId);
+        });
+      }
+      setCoordinators(coords);
+    } catch (err) {
+      console.error("Failed to load coordinators", err);
+    }
+  };
+
+  useEffect(() => {
+    fetchCoordinators();
+  }, [activeBusinessId, businesses]);
+
   const handleRedirectToCampaign = (lead) => {
       let path = '/workspace/campaign/open-seminar';
       if (lead.source === 'bridge_transfer' && (!(lead.enrollmentStatus === 'ENROLLED' || lead.enrollmentStatus === 'PAID' || (lead.enrollmentStatus && lead.enrollmentStatus.startsWith('ENROLLED_'))))) path = '/workspace/campaign/bridge-transfers';
@@ -170,28 +203,28 @@ export default function AfterSeminarDashboard() {
   };
 
   return (
-    <div className="h-full flex flex-col gap-4 animate-fade-in-up text-slate-200 relative">
+    <div className="h-[calc(100vh-125px)] max-h-[calc(100vh-125px)] overflow-hidden flex flex-col gap-2.5 text-slate-800 dark:text-slate-200 relative">
       
-      <div className="flex flex-wrap lg:flex-nowrap items-center justify-between gap-2 bg-slate-900/60 backdrop-blur-xl p-2 px-3 rounded-2xl border border-white/10 shadow-xl shrink-0 relative z-50">
+      <div className="flex flex-wrap lg:flex-nowrap items-center justify-between gap-2 bg-white/80 dark:bg-slate-900/60 backdrop-blur-xl p-2 px-3 rounded-2xl border border-slate-200 dark:border-white/10 shadow-xl shrink-0 relative z-50 transition-colors">
         {/* Left Side: Branding + WA Badge + Action Buttons */}
         <div className="flex flex-wrap items-center gap-1.5 min-w-0">
           <div className="flex items-center gap-2 mr-0.5 shrink-0">
             <div className="w-8 h-8 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center shrink-0 shadow-sm shadow-emerald-500/20">
-              <FaWhatsapp className="text-emerald-400" size={17} />
+              <FaWhatsapp className="text-emerald-600 dark:text-emerald-400" size={17} />
             </div>
-            <span className="text-xs sm:text-sm font-black tracking-wider text-white uppercase whitespace-nowrap">
+            <span className="text-xs sm:text-sm font-black tracking-wider text-slate-900 dark:text-white uppercase whitespace-nowrap">
               After Seminar CRM
             </span>
           </div>
 
           {selectedBusiness && selectedBusiness !== 'ALL' && (
             <>
-              <div className="w-px h-4 bg-white/10 hidden sm:block"></div>
+              <div className="w-px h-4 bg-slate-200 dark:bg-white/10 hidden sm:block"></div>
               <WhatsAppBusinessNumberBadge businessId={selectedBusiness} campaignType="AFTER_SEMINAR" />
             </>
           )}
 
-          <div className="w-px h-5 bg-white/10 mx-0.5 hidden md:block"></div>
+          <div className="w-px h-5 bg-slate-200 dark:bg-white/10 mx-0.5 hidden md:block"></div>
 
           {/* Action Tools on the Left */}
           <AgentStatusDropdown />
@@ -204,53 +237,65 @@ export default function AfterSeminarDashboard() {
               disabled={needsToSelectBusiness}
               className={`h-9 inline-flex items-center gap-1.5 px-2.5 rounded-xl font-bold text-xs transition-all border whitespace-nowrap shadow-sm select-none ${
                 isOpenSemOn
-                  ? 'bg-amber-500/20 text-amber-300 border-amber-500/40 hover:bg-amber-500/30 hover:border-amber-400 shadow-amber-950/30'
-                  : 'bg-slate-800/60 hover:bg-slate-800/90 text-slate-300 hover:text-white border-white/10 hover:border-white/20'
+                  ? 'bg-amber-500/20 text-amber-800 dark:text-amber-300 border-amber-500/40 hover:bg-amber-500/30 hover:border-amber-400 shadow-amber-950/20'
+                  : 'bg-slate-100 hover:bg-slate-200 text-slate-700 hover:text-slate-900 border-slate-200 dark:bg-slate-800/60 dark:hover:bg-slate-800/90 dark:text-slate-300 dark:hover:text-white dark:border-white/10 hover:border-slate-300 dark:hover:border-white/20'
               } ${needsToSelectBusiness ? 'opacity-40 cursor-not-allowed' : ''}`}
               title="Toggle Open Seminar Mode"
             >
-              <FaPowerOff size={11} className={isOpenSemOn ? 'text-amber-400' : 'text-slate-400'} />
+              <FaPowerOff size={11} className={isOpenSemOn ? 'text-amber-600 dark:text-amber-400' : 'text-slate-500 dark:text-slate-400'} />
               <span>{isOpenSemOn ? 'Open Sem: ON' : 'Open Sem: OFF'}</span>
+            </button>
+          )}
+
+          {isManager && (
+            <button
+              type="button"
+              onClick={() => setShowBulkAssignModal(true)}
+              className="h-9 inline-flex items-center gap-1.5 px-3 rounded-xl font-bold text-xs bg-emerald-600 hover:bg-emerald-500 text-white shadow-sm transition-all whitespace-nowrap"
+              title="Bulk assign leads by order or count"
+            >
+              <FaCheckSquare size={11} /> Bulk assign
             </button>
           )}
         </div>
 
         {/* Right Side: Filters Group */}
         <div className="flex items-center gap-1.5 shrink-0 ml-auto">
-          <div className="h-9 inline-flex items-center gap-1 bg-black/40 border border-white/10 rounded-xl px-2 shadow-inner">
+          <div className="h-9 inline-flex items-center gap-1 bg-slate-100 dark:bg-black/40 border border-slate-200 dark:border-white/10 rounded-xl px-2 shadow-inner">
             <FaFilter className="text-slate-400 shrink-0" size={10} />
             
             <select
               value={selectedBusiness}
               onChange={(e) => { setSelectedBusiness(e.target.value); setSelectedBatch(''); }}
-              className="bg-transparent text-slate-200 text-xs font-bold outline-none cursor-pointer hover:text-white border-0 py-1 max-w-[130px] sm:max-w-[150px] truncate"
+              className="bg-transparent text-slate-800 dark:text-slate-200 text-xs font-bold outline-none cursor-pointer hover:text-emerald-600 dark:hover:text-white border-0 py-1 max-w-[130px] sm:max-w-[150px] truncate"
             >
-              {displayBusinesses.length > 1 && <option value="" className="bg-slate-900">Select Business (All)</option>}
-              {displayBusinesses.map(biz => <option key={biz.id} value={biz.id} className="bg-slate-900">{biz.name}</option>)}
+              {displayBusinesses.length > 1 && <option value="" className="bg-white text-slate-900 dark:bg-slate-900 dark:text-slate-200">Select Business (All)</option>}
+              {displayBusinesses.map(biz => <option key={biz.id} value={biz.id} className="bg-white text-slate-900 dark:bg-slate-900 dark:text-slate-200">{biz.name}</option>)}
             </select>
 
-            <div className="w-px h-3.5 bg-white/10"></div>
+            <div className="w-px h-3.5 bg-slate-200 dark:bg-white/10"></div>
 
             <select
               value={selectedBatch}
               onChange={(e) => setSelectedBatch(e.target.value)}
-              className="bg-transparent text-slate-200 text-xs font-bold outline-none cursor-pointer hover:text-white border-0 py-1 max-w-[125px] sm:max-w-[145px] truncate"
+              className="bg-transparent text-slate-800 dark:text-slate-200 text-xs font-bold outline-none cursor-pointer hover:text-emerald-600 dark:hover:text-white border-0 py-1 max-w-[125px] sm:max-w-[145px] truncate"
             >
-              <option value="" className="bg-slate-900">Select Batch (All)</option>
-              <option value="UNASSIGNED" className="bg-slate-900 text-amber-400 font-bold">⚠️ Unassigned</option>
-              {displayBatches.map(b => <option key={b.id} value={b.id} className="bg-slate-900">{b.name}</option>)}
+              <option value="" className="bg-white text-slate-900 dark:bg-slate-900 dark:text-slate-200">Select Batch (All)</option>
+              <option value="UNASSIGNED" className="bg-white text-amber-600 dark:bg-slate-900 dark:text-amber-400 font-bold">⚠️ Unassigned</option>
+              {displayBatches.map(b => <option key={b.id} value={b.id} className="bg-white text-slate-900 dark:bg-slate-900 dark:text-slate-200">{b.name}</option>)}
             </select>
           </div>
         </div>
       </div>
 
       {needsToSelectBusiness ? (
-        <div className="flex-1 bg-white/5 backdrop-blur-md rounded-2xl flex flex-col items-center justify-center text-slate-500 shadow-xl border border-white/10 animate-fade-in-up">
-          <FaFilter className="text-6xl text-slate-600 mb-4 opacity-20" />
-          <h2 className="text-xl font-bold text-slate-400 tracking-tight">Select a Business to Start</h2>
+        <div className="flex-1 bg-white dark:bg-white/5 backdrop-blur-md rounded-2xl flex flex-col items-center justify-center text-slate-500 shadow-xl border border-slate-200 dark:border-white/10 animate-fade-in-up">
+          <FaFilter className="text-6xl text-slate-400 dark:text-slate-600 mb-4 opacity-30" />
+          <h2 className="text-xl font-bold text-slate-700 dark:text-slate-400 tracking-tight">Select a Business to Start</h2>
+          <p className="text-sm text-slate-500 mt-1">Please select a business from the top dropdown filter to load the data.</p>
         </div>
       ) : (
-        <div className="flex-1 flex gap-4 h-[calc(100%-6rem)] overflow-hidden">
+        <div className="flex-1 min-h-0 flex gap-3 overflow-hidden">
           <AfterSeminarContactSidebar 
             activeMode={'CRM'} 
             selectedLead={selectedLead} 
@@ -266,17 +311,36 @@ export default function AfterSeminarDashboard() {
                 activeMode={'CRM'} 
                 activeBusinessId={activeBusinessId} 
                 onBatchAssigned={(leadId, batchId) => {
-                    setSelectedLead(prev => prev.id === leadId ? { ...prev, batchId: parseInt(batchId) } : prev);
+                    setSelectedLead(prev => prev && prev.id === leadId ? { ...prev, batchId: parseInt(batchId) } : prev);
                 }}
               />
             </>
           ) : (
-            <div className="flex-1 bg-white/5 backdrop-blur-md rounded-2xl flex flex-col items-center justify-center text-slate-400 shadow-xl border border-white/10">
-              <FaWhatsapp className="text-6xl text-slate-600 mb-4 opacity-20" />
-              <h2 className="text-xl font-bold text-slate-400 tracking-tight">Select a lead to start CRM chatting</h2>
+            <div className="flex-1 bg-white/80 dark:bg-slate-900/60 backdrop-blur-xl rounded-2xl flex flex-col items-center justify-center text-slate-500 dark:text-slate-400 shadow-xl border border-slate-200 dark:border-white/10">
+              <div className="w-16 h-16 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-600 dark:text-emerald-400 mb-3 shadow-lg shadow-emerald-500/10">
+                <FaWhatsapp className="text-4xl" />
+              </div>
+              <h2 className="text-base font-bold text-slate-900 dark:text-white">Select a lead to start CRM chatting</h2>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Choose a contact from the left panel</p>
             </div>
           )}
         </div>
+      )}
+
+      {/* Reusable Bulk Assign Modal (Order & Count + Selection) */}
+      {showBulkAssignModal && (
+        <BulkAssignModal
+          isOpen={showBulkAssignModal}
+          onClose={() => setShowBulkAssignModal(false)}
+          coordinators={coordinators}
+          batches={displayBatches}
+          selectedBusiness={activeBusinessId}
+          selectedBatch={selectedBatch}
+          campaignType="AFTER_SEMINAR"
+          onSuccess={() => {
+            window.dispatchEvent(new Event('refresh_leads'));
+          }}
+        />
       )}
     </div>
   );

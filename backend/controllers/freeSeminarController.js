@@ -751,7 +751,8 @@ exports.updateCallCampaign = async (req, res) => {
                 callStatus: finalCallStatus,
                 feedback: feedback,
                 phase: nextPhase,
-                coordinationRound: coordinationRound ? parseInt(coordinationRound) : lead.coordinationRound
+                coordinationRound: coordinationRound ? parseInt(coordinationRound) : lead.coordinationRound,
+                callAttempt: coordinationRound ? parseInt(coordinationRound) : lead.callAttempt
             }
         });
 

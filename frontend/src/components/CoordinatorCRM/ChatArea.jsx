@@ -500,7 +500,23 @@ export default function ChatArea({ selectedLead, businessId, onClose, showRightP
     const src = mediaSrc(msg.mediaUrl);
     const kind = mediaKind(msg);
     const fileName = decodeURIComponent(String(msg.mediaUrl).split('/').pop() || 'Document');
-    if (kind === 'sticker') return <img src={src} alt="sticker" className="w-32 h-32 object-contain drop-shadow-md" loading="lazy" />;
+    if (kind === 'sticker') {
+      const cleanMedia = msg.mediaUrl.startsWith('/') ? msg.mediaUrl : `/${msg.mediaUrl}`;
+      return (
+        <img
+          src={src}
+          alt="sticker"
+          className="w-32 h-32 object-contain drop-shadow-md"
+          loading="lazy"
+          onError={(e) => {
+            if (!e.target.dataset.retried) {
+              e.target.dataset.retried = 'true';
+              e.target.src = cleanMedia;
+            }
+          }}
+        />
+      );
+    }
     if (kind === 'image') {
       return (
         <button type="button" onClick={() => setLightbox(src)} className="block mb-1 rounded-lg overflow-hidden">
@@ -565,7 +581,7 @@ export default function ChatArea({ selectedLead, businessId, onClose, showRightP
     const kind = msg.mediaUrl ? mediaKind(msg) : null;
     const { quote, body } = splitQuote(text);
     const showBody = body && !(msg.mediaUrl && (PLACEHOLDER_TEXTS.includes(body) || kind === 'file' || kind === 'pdf' || kind === 'sticker'));
-    const isSticker = kind === 'sticker';
+    const isSticker = kind === 'sticker' && !quote;
     const senderHeader = outbound
       ? (msg.senderType === 'AI_BOT' ? 'AI bot' : msg.senderType === 'SYSTEM' ? 'Auto-reply' : (msg.senderName || 'Staff'))
       : null;

@@ -10,7 +10,7 @@ import {
   Music, Palette, ChevronLeft, ChevronRight, Megaphone, X, BarChart, PieChart, Calendar, Menu,
   PhoneCall, UserPlus, Repeat, GraduationCap, TrendingUp, Box, Activity, ShieldCheck, RefreshCw, Layers, Mic, Upload, Video, Sun, Moon, Sparkles, Wand2, Send,
   BrainCircuit, MessageSquareText, BookOpen, Bot, Briefcase, Trophy, CreditCard, Search, Receipt,
-  MessageSquareHeart,
+  MessageSquareHeart, Eye,
 } from 'lucide-react';
 
 export default function Sidebar({ loggedInUser, handleLogout, isSidebarOpen, setIsSidebarOpen, currentBg, setBgImage, isDarkMode, toggleThemeMode, appTheme = 'classic', setAppTheme }) {
@@ -949,7 +949,10 @@ export default function Sidebar({ loggedInUser, handleLogout, isSidebarOpen, set
                   <NavLink to="/coordinator/dashboard?mode=CALL_CAMPAIGN" className={() => getQueryNavLinkClass('CALL_CAMPAIGN')}><HeadphonesIcon size={18} className={getIconColorClass('emerald')} /> {isSidebarOpen && <span className="truncate text-sm">Call Campaign</span>}</NavLink>
                 )}
                 {(isSystemAdmin || isManager) && (
-                  <NavLink to="/coordinator/dashboard?mode=STATS" className={() => getQueryNavLinkClass('STATS')}><BarChart size={18} className={getIconColorClass('orange')} /> {isSidebarOpen && <span className="truncate text-sm">Free Sem Stats</span>}</NavLink>
+                  <>
+                    <NavLink to="/coordinator/dashboard?mode=STATS" className={() => getQueryNavLinkClass('STATS')}><BarChart size={18} className={getIconColorClass('orange')} /> {isSidebarOpen && <span className="truncate text-sm">Call Campaign Progress</span>}</NavLink>
+                    <NavLink to="/coordinator/dashboard?mode=GHOST" className={() => getQueryNavLinkClass('GHOST')}><Eye size={18} className={getIconColorClass('purple')} /> {isSidebarOpen && <span className="truncate text-sm">Campaign Ghost Mode</span>}</NavLink>
+                  </>
                 )}
               </>
             ))}

@@ -19,7 +19,22 @@ import BlockedListModal from '../common/BlockedListModal';
 import { useCall } from '../../contexts/CallContext';
 import { getAvatarColor, getInitials, formatChatTime } from '../../utils/crmUiHelpers';
 
-export default function ContactSidebar({ activeMode, selectedLead, setSelectedLead, filters, onRedirectToCampaign }) {
+export default function ContactSidebar({ 
+  activeMode, 
+  selectedLead, 
+  setSelectedLead, 
+  filters, 
+  onRedirectToCampaign,
+  staffFilter: extStaffFilter,
+  setStaffFilter: extSetStaffFilter,
+  onLeadsLoaded,
+  onCoordinatorsLoaded,
+  selectMode: extSelectMode,
+  setSelectMode: extSetSelectMode,
+  checkedLeads: extCheckedLeads,
+  setCheckedLeads: extSetCheckedLeads,
+  onOpenBulkModal
+}) {
   const { socket } = useCall?.() || {};
   const rawUser = JSON.parse(localStorage.getItem('user') || '{}');
   const rawRole = rawUser?.role || '';
@@ -27,7 +42,9 @@ export default function ContactSidebar({ activeMode, selectedLead, setSelectedLe
   const isManager = ['SYSTEM_ADMIN', 'DIRECTOR', 'MANAGER', 'SUPER', 'SUPER_ADMIN', 'ASS_MANAGER'].includes(userRole);
   // Assign / re-assign / bulk / auto-assign: Class Coordination managers + asst managers + system admins only
   const [canAssign, setCanAssign] = useState(() => canAssignLeadsClient(rawUser));
-  const [selectMode, setSelectMode] = useState(false);
+  const [internalSelectMode, setInternalSelectMode] = useState(false);
+  const selectMode = extSelectMode !== undefined ? extSelectMode : internalSelectMode;
+  const setSelectMode = extSetSelectMode || setInternalSelectMode;
   const [showRulesModal, setShowRulesModal] = useState(false);
   const [bulkBusy, setBulkBusy] = useState(false);
   const location = useLocation();
@@ -60,12 +77,16 @@ export default function ContactSidebar({ activeMode, selectedLead, setSelectedLe
   const [quickAssignStaffId, setQuickAssignStaffId] = useState('');
   const [assignTargetBatchId, setAssignTargetBatchId] = useState('');
   
-  const [checkedLeads, setCheckedLeads] = useState([]);
+  const [internalCheckedLeads, setInternalCheckedLeads] = useState([]);
+  const checkedLeads = extCheckedLeads !== undefined ? extCheckedLeads : internalCheckedLeads;
+  const setCheckedLeads = extSetCheckedLeads || setInternalCheckedLeads;
   const [showAssignModal, setShowAssignModal] = useState(false);
   const [showImportModal, setShowImportModal] = useState(false);
   const [manualAssignStaffId, setManualAssignStaffId] = useState('');
   
-  const [staffFilter, setStaffFilter] = useState('');
+  const [internalStaffFilter, setInternalStaffFilter] = useState('');
+  const staffFilter = extStaffFilter !== undefined ? extStaffFilter : internalStaffFilter;
+  const setStaffFilter = extSetStaffFilter || setInternalStaffFilter;
   const [phaseFilter, setPhaseFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   
@@ -276,6 +297,9 @@ export default function ContactSidebar({ activeMode, selectedLead, setSelectedLe
 
       let fetchedLeads = response.data.leads || [];
       setLeads(fetchedLeads);
+      if (typeof onLeadsLoaded === 'function') {
+        onLeadsLoaded(fetchedLeads);
+      }
       if (!selectedLead && fetchedLeads.length > 0) {
         setSelectedLead(fetchedLeads[0]);
       }
@@ -329,6 +353,9 @@ export default function ContactSidebar({ activeMode, selectedLead, setSelectedLe
       }
       
       setCoordinators(coords);
+      if (typeof onCoordinatorsLoaded === 'function') {
+        onCoordinatorsLoaded(coords);
+      }
 
       const merged = coords.map(c => {
         const q = (quotaRes.data || []).find(x => x.staffId === c.id);
@@ -359,6 +386,9 @@ export default function ContactSidebar({ activeMode, selectedLead, setSelectedLe
     fetchBlockedCount();
     setCheckedLeads([]); 
     const interval = setInterval(() => { fetchLeads(false); }, 60000);
+
+    const handleExternalRefresh = () => fetchLeads(false);
+    window.addEventListener('refresh_leads', handleExternalRefresh);
 
     let handleSocketUpdate;
     let handleLeadBlocked;
@@ -397,6 +427,7 @@ export default function ContactSidebar({ activeMode, selectedLead, setSelectedLe
 
     return () => {
       clearInterval(interval);
+      window.removeEventListener('refresh_leads', handleExternalRefresh);
       if (socket) {
         if (handleSocketUpdate) socket.off('lead_updated', handleSocketUpdate);
         if (handleLeadBlocked) socket.off('lead_blocked', handleLeadBlocked);
@@ -635,9 +666,9 @@ export default function ContactSidebar({ activeMode, selectedLead, setSelectedLe
         </div>
       )}
 
-      {/* 3. SEARCH INPUT */}
-      <div className="px-2.5 pt-2 pb-1.5 shrink-0">
-        <div className="relative flex items-center">
+      {/* 3. SEARCH INPUT & SELECT MODE TOGGLE */}
+      <div className="px-2.5 pt-2 pb-1.5 shrink-0 flex items-center gap-1.5">
+        <div className="relative flex-1 flex items-center">
           <FaSearch className="absolute left-3 text-slate-400 pointer-events-none" size={12} />
           <input 
             type="text" 
@@ -655,6 +686,21 @@ export default function ContactSidebar({ activeMode, selectedLead, setSelectedLe
             </button>
           )}
         </div>
+        {canAssign && (
+          <button
+            type="button"
+            onClick={() => setSelectMode(m => !m)}
+            title={selectMode ? "Exit checkbox selection" : "Enable checkbox tick mode"}
+            className={`px-2.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 border transition-all shrink-0 cursor-pointer ${
+              selectMode
+                ? 'bg-emerald-600 border-emerald-500 text-white shadow-md shadow-emerald-600/30 ring-2 ring-emerald-500/20'
+                : 'bg-slate-100 hover:bg-slate-200 border-slate-200 text-slate-700 dark:bg-slate-800/60 dark:border-white/10 dark:text-slate-300 dark:hover:text-white shadow-xs'
+            }`}
+          >
+            <FaCheckSquare size={12} className={selectMode ? 'text-white' : 'text-emerald-500'} />
+            <span>{selectMode ? (checkedLeads.length > 0 ? `${checkedLeads.length} Selected` : 'Cancel') : 'Select'}</span>
+          </button>
+        )}
       </div>
 
       {/* 4. FILTER PILLS */}
@@ -686,45 +732,6 @@ export default function ContactSidebar({ activeMode, selectedLead, setSelectedLe
         ))}
       </div>
 
-      {/* 5. COORDINATOR FILTER + ASSIGN TOOLS (assign tools: managers only) */}
-      <div className="px-3 py-1.5 flex items-center justify-between gap-2 border-t border-b border-slate-200 dark:border-white/5 bg-slate-50 dark:bg-slate-950/40 shrink-0">
-        <div className="flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-400 font-medium min-w-0">
-          <FaUsers size={12} className="text-slate-400 shrink-0" />
-          <select
-            value={staffFilter}
-            onChange={(e) => setStaffFilter(e.target.value)}
-            className="bg-transparent text-xs font-semibold text-slate-800 dark:text-slate-200 outline-none cursor-pointer hover:text-emerald-500 min-w-0 max-w-[170px] truncate"
-            title="Filter by coordinator"
-          >
-            <option value="" className="bg-white text-slate-900 dark:bg-slate-900 dark:text-slate-200">All coordinators ({leads.length})</option>
-            {coordinators.map(c => (
-              <option key={c.id} value={c.id} className="bg-white text-slate-900 dark:bg-slate-900 dark:text-slate-200">
-                {c.firstName} {c.lastName || ''} ({leads.filter(l => String(l.assignedTo) === String(c.id)).length})
-              </option>
-            ))}
-          </select>
-        </div>
-
-        {canAssign && (
-          <div className="flex items-center gap-1 shrink-0">
-            <button
-              type="button"
-              onClick={() => setShowRulesModal(true)}
-              title="Auto-assign rules"
-              className="px-2 py-1 rounded-lg text-[11px] font-bold text-violet-700 dark:text-violet-300 bg-violet-50 dark:bg-violet-500/10 border border-violet-200 dark:border-violet-500/20 hover:bg-violet-100 flex items-center gap-1"
-            >
-              <FaRandom size={10} /> Rules
-            </button>
-            <button
-              type="button"
-              onClick={() => { setSelectMode(m => !m); setCheckedLeads([]); }}
-              className={`px-2 py-1 rounded-lg text-[11px] font-bold border flex items-center gap-1 ${selectMode ? 'bg-emerald-500 text-slate-950 border-emerald-500' : 'text-emerald-700 dark:text-emerald-400 border-emerald-300 dark:border-emerald-500/30 hover:bg-emerald-50 dark:hover:bg-emerald-500/10'}`}
-            >
-              <FaCheckSquare size={10} /> {selectMode ? 'Done' : 'Bulk assign'}
-            </button>
-          </div>
-        )}
-      </div>
 
       {/* 6. BULK ASSIGN BAR */}
       {canAssign && selectMode && (
@@ -732,14 +739,25 @@ export default function ContactSidebar({ activeMode, selectedLead, setSelectedLe
           <div className="flex items-center justify-between text-xs">
             <span className="font-bold text-emerald-800 dark:text-emerald-300">{checkedLeads.length} selected</span>
             <div className="flex items-center gap-2">
-              <button type="button" className="font-semibold text-emerald-700 dark:text-emerald-400 hover:underline"
+              <button type="button" className="font-semibold text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer"
                 onClick={() => setCheckedLeads(filteredLeads.map(l => l.id))}>All {filteredLeads.length}</button>
-              <button type="button" className="font-semibold text-emerald-700 dark:text-emerald-400 hover:underline"
+              <button type="button" className="font-semibold text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer"
                 onClick={() => setCheckedLeads(filteredLeads.filter(l => !l.assignedTo).map(l => l.id))}>Unassigned</button>
-              {checkedLeads.length > 0 && <button type="button" className="font-semibold text-slate-500 hover:underline" onClick={() => setCheckedLeads([])}>Clear</button>}
+              {checkedLeads.length > 0 && <button type="button" className="font-semibold text-slate-500 hover:underline cursor-pointer" onClick={() => setCheckedLeads([])}>Clear</button>}
             </div>
           </div>
           <div className="flex items-center gap-1.5">
+            {onOpenBulkModal && (
+              <button
+                type="button"
+                onClick={onOpenBulkModal}
+                disabled={checkedLeads.length === 0}
+                className="px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-emerald-600 text-white hover:bg-emerald-500 disabled:opacity-40 flex items-center gap-1 shadow-xs cursor-pointer shrink-0"
+                title="Open Bulk Assign Modal with selected leads"
+              >
+                <FaUsers size={11} /> Open Modal
+              </button>
+            )}
             <select
               value={quickAssignStaffId}
               disabled={checkedLeads.length === 0 || bulkBusy}
@@ -759,12 +777,12 @@ export default function ContactSidebar({ activeMode, selectedLead, setSelectedLe
             </select>
             <button type="button" disabled={checkedLeads.length === 0 || bulkBusy} onClick={() => handleBulkAction('AUTO_ASSIGN')}
               title="Distribute by the auto-assign rules"
-              className="px-2 py-1.5 rounded-lg text-[11px] font-bold bg-violet-600 text-white disabled:opacity-40 flex items-center gap-1"><FaRandom size={10} /> Auto</button>
+              className="px-2 py-1.5 rounded-lg text-[11px] font-bold bg-violet-600 text-white disabled:opacity-40 flex items-center gap-1 cursor-pointer"><FaRandom size={10} /> Auto</button>
             <button type="button" disabled={checkedLeads.length === 0 || bulkBusy}
               onClick={() => { if (window.confirm(`Remove the owner from ${checkedLeads.length} chat(s)?`)) handleBulkAction('UNASSIGN'); }}
-              className="px-2 py-1.5 rounded-lg text-[11px] font-bold bg-white dark:bg-slate-800 border border-slate-200 dark:border-white/10 text-slate-600 dark:text-slate-300 disabled:opacity-40">Unassign</button>
+              className="px-2 py-1.5 rounded-lg text-[11px] font-bold bg-white dark:bg-slate-800 border border-slate-200 dark:border-white/10 text-slate-600 dark:text-slate-300 disabled:opacity-40 cursor-pointer">Unassign</button>
             <button type="button" disabled={checkedLeads.length === 0 || bulkBusy} onClick={() => handleBulkAction('MARK_READ')}
-              className="px-2 py-1.5 rounded-lg text-[11px] font-bold bg-white dark:bg-slate-800 border border-slate-200 dark:border-white/10 text-slate-600 dark:text-slate-300 disabled:opacity-40">Read</button>
+              className="px-2 py-1.5 rounded-lg text-[11px] font-bold bg-white dark:bg-slate-800 border border-slate-200 dark:border-white/10 text-slate-600 dark:text-slate-300 disabled:opacity-40 cursor-pointer">Read</button>
           </div>
         </div>
       )}

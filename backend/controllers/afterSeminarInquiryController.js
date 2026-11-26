@@ -272,6 +272,22 @@ async function getAfterSemCounts(businessId, batchId, isManager, userId, exclude
         ];
     }
 
+    let newInqCountWhere = { ...coordinatorCountWhere };
+    if (batchId && batchId !== '' && batchId !== 'UNASSIGNED') {
+        const pBatchId = parseInt(batchId);
+        delete newInqCountWhere.batchId;
+        if (!newInqCountWhere.AND) newInqCountWhere.AND = [];
+        newInqCountWhere.AND = [
+            ...newInqCountWhere.AND,
+            {
+                OR: [
+                    { batchId: pBatchId },
+                    { batchId: null }
+                ]
+            }
+        ];
+    }
+
     const [
         assignedCount,
         assignedUnread,
@@ -288,12 +304,12 @@ async function getAfterSemCounts(businessId, batchId, isManager, userId, exclude
     ] = await Promise.all([
         prisma.lead.count({ where: { ...coordinatorCountWhere, assignedTo: { not: null } } }),
         prisma.lead.count({ where: { ...coordinatorCountWhere, assignedTo: { not: null }, unreadCount: { gt: 0 } } }),
-        prisma.lead.count({ where: { ...coordinatorCountWhere, assignedTo: isManager ? null : parseInt(userId), source: { in: ['import', 'bulk_import'] } } }),
-        prisma.lead.count({ where: { ...coordinatorCountWhere, assignedTo: isManager ? null : parseInt(userId), source: { in: ['import', 'bulk_import'] }, unreadCount: { gt: 0 } } }),
-        prisma.lead.count({ where: { ...coordinatorCountWhere, assignedTo: isManager ? null : parseInt(userId), source: { notIn: ['import', 'bulk_import'] }, inquiryType: { in: ['OPEN_SEMINAR', 'NORMAL'] } } }),
-        prisma.lead.count({ where: { ...coordinatorCountWhere, assignedTo: isManager ? null : parseInt(userId), source: { notIn: ['import', 'bulk_import'] }, inquiryType: { in: ['OPEN_SEMINAR', 'NORMAL'] }, unreadCount: { gt: 0 } } }),
-        prisma.lead.count({ where: { ...coordinatorCountWhere, assignedTo: isManager ? null : parseInt(userId), source: { notIn: ['import', 'bulk_import'] }, inquiryType: 'NEW_INQ' } }),
-        prisma.lead.count({ where: { ...coordinatorCountWhere, assignedTo: isManager ? null : parseInt(userId), source: { notIn: ['import', 'bulk_import'] }, inquiryType: 'NEW_INQ', unreadCount: { gt: 0 } } }),
+        prisma.lead.count({ where: { ...newInqCountWhere, assignedTo: isManager ? null : parseInt(userId), source: { in: ['import', 'bulk_import'] } } }),
+        prisma.lead.count({ where: { ...newInqCountWhere, assignedTo: isManager ? null : parseInt(userId), source: { in: ['import', 'bulk_import'] }, unreadCount: { gt: 0 } } }),
+        prisma.lead.count({ where: { ...newInqCountWhere, assignedTo: isManager ? null : parseInt(userId), source: { notIn: ['import', 'bulk_import'] }, inquiryType: { in: ['OPEN_SEMINAR', 'NORMAL'] } } }),
+        prisma.lead.count({ where: { ...newInqCountWhere, assignedTo: isManager ? null : parseInt(userId), source: { notIn: ['import', 'bulk_import'] }, inquiryType: { in: ['OPEN_SEMINAR', 'NORMAL'] }, unreadCount: { gt: 0 } } }),
+        prisma.lead.count({ where: { ...newInqCountWhere, assignedTo: isManager ? null : parseInt(userId), source: { notIn: ['import', 'bulk_import'] }, inquiryType: 'NEW_INQ' } }),
+        prisma.lead.count({ where: { ...newInqCountWhere, assignedTo: isManager ? null : parseInt(userId), source: { notIn: ['import', 'bulk_import'] }, inquiryType: 'NEW_INQ', unreadCount: { gt: 0 } } }),
         prisma.lead.count({ where: { ...coordinatorCountWhere, paymentIntention: 'FULL' } }),
         prisma.lead.count({ where: { ...coordinatorCountWhere, paymentIntention: 'MONTHLY' } }),
         prisma.lead.count({ where: { ...coordinatorCountWhere, paymentIntention: 'INSTALLMENT' } }),
@@ -395,7 +411,18 @@ exports.getLeads = async (req, res) => {
         if (batchId === 'UNASSIGNED') {
             whereClause.batchId = null;
         } else if (batchId && batchId !== '') {
-            whereClause.batchId = parseInt(batchId);
+            const pBatchId = parseInt(batchId);
+            if (tab === 'NEW') {
+                if (!whereClause.AND) whereClause.AND = [];
+                whereClause.AND.push({
+                    OR: [
+                        { batchId: pBatchId },
+                        { batchId: null }
+                    ]
+                });
+            } else {
+                whereClause.batchId = pBatchId;
+            }
         }
         if (paymentGroup && paymentGroup !== '') whereClause.paymentIntention = paymentGroup;
         if (enrollmentStatus && enrollmentStatus !== '') whereClause.enrollmentStatus = enrollmentStatus;
@@ -1626,11 +1653,6 @@ exports.startNewCoordination = async (req, res) => {
                 { phone: { contains: `BIZ_${businessId}_HISTORY_ROUND_` } }
             ];
         }
-        if (batchId === 'UNASSIGNED') {
-            whereClause.batchId = null;
-        } else if (batchId && batchId !== '') {
-            whereClause.batchId = parseInt(batchId);
-        }
 
         await prisma.lead.updateMany({
             where: whereClause,
@@ -1842,6 +1864,21 @@ exports.receiveMessage = async (req, res) => {
             } 
             else {
                 messageText = `Unsupported Message (${msgData.type})`;
+            }
+
+            // ↩️ Student replied to a specific message → keep the quote (same format the CRM uses for staff replies).
+            let quotedPrefix = '';
+            if (msgData.context?.id) {
+                try {
+                    const quoted = await prisma.chatMessage.findFirst({
+                        where: { metaMessageId: msgData.context.id },
+                        select: { message: true, mediaType: true }
+                    });
+                    if (quoted) {
+                        const qText = String(quoted.message || (quoted.mediaType ? 'Media' : '')).replace(/^\[Replying to: ".*?"\]\n\n/s, '').replace(/\n/g, ' ').substring(0, 40);
+                        quotedPrefix = `[Replying to: "${qText}..."]\n\n`;
+                    }
+                } catch (ctxErr) {}
             }
             // ========================================================
             // 0. INTERCEPT META OTP FOR FB PAGE LINKING
@@ -2108,7 +2145,7 @@ exports.receiveMessage = async (req, res) => {
                 }
 
                 await prisma.chatMessage.create({ 
-                    data: { leadId: existingLead.id, message: messageText, mediaUrl: mediaUrl, mediaType: mediaType, direction: 'inbound', senderType: 'USER', senderName: name, metaMessageId: metaMsgId } 
+                    data: { leadId: existingLead.id, message: quotedPrefix + (messageText || ""), mediaUrl: mediaUrl, mediaType: mediaType, direction: 'inbound', senderType: 'USER', senderName: name, metaMessageId: metaMsgId } 
                 });
 
                 try {
@@ -2450,7 +2487,7 @@ exports.receiveMessage = async (req, res) => {
                 await prisma.chatMessage.create({ 
                     data: { 
                         leadId: existingLead.id, 
-                        message: messageText, 
+                        message: quotedPrefix + (messageText || ""), 
                         mediaUrl: mediaUrl, 
                         mediaType: mediaType, 
                         direction: 'inbound', 
