@@ -7,7 +7,7 @@ const prisma = new PrismaClient();
 const checkIsTopLevel = (role) => {
     if (!role) return false;
     const normalized = role.toUpperCase().replace(/[\s_-]+/g, '_');
-    return normalized === 'SYSTEM_ADMIN' || normalized === 'DIRECTOR' || normalized === 'ADMIN_MANAGER';
+    return normalized === 'SYSTEM_ADMIN' || normalized === 'DIRECTOR';
 };
 
 // 1. Get All Businesses
@@ -73,17 +73,7 @@ console.log("[DEBUG] /admin/staff query:", req.query);
         };
 
         const queryDept = req.query.department;
-        if (queryDept === 'Social Media' || req.user?.department === 'Social Media') {
-            whereClause.OR = [
-                { department: 'Social Media' },
-                { role: { in: ['Social Media Staff', 'Social Media Manager', 'SOCIAL_MEDIA_STAFF', 'SOCIAL_MEDIA_MANAGER', 'Editor', 'Graphic Designer', 'Video Editor'] } }
-            ];
-        } else if (queryDept === 'Administration') {
-            whereClause.OR = [
-                { department: 'Administration' },
-                { role: { in: ['System Admin', 'Director', 'Admin Manager', 'SYSTEM_ADMIN', 'DIRECTOR', 'ADMIN_MANAGER'] } }
-            ];
-        } else if (queryDept) {
+        if (queryDept) {
             whereClause.department = queryDept;
         } else if (!isAdmin && req.user.department) {
             whereClause.department = req.user.department;
@@ -203,26 +193,6 @@ console.log("[DEBUG] /admin/staff query:", req.query);
             return res.status(200).json(staffWithStats);
         }
 
-        const userDept = req.user?.department || '';
-        const reqQueryDept = req.query?.department || '';
-
-        const isSocialMediaManager = roleUpper === 'SOCIAL_MEDIA_MANAGER' || 
-                                     (roleUpper === 'MANAGER' && (userDept === 'Social Media' || reqQueryDept === 'Social Media')) ||
-                                     userDept === 'Social Media' ||
-                                     reqQueryDept === 'Social Media';
-
-        if (isSocialMediaManager) {
-            const socialMediaStaff = staffWithStats.filter(s => 
-                s.department === 'Social Media' || 
-                s.role === 'Social Media Staff' || 
-                s.role === 'Social Media Manager' ||
-                s.role === 'Editor' ||
-                s.role === 'Graphic Designer' ||
-                s.role === 'Video Editor'
-            );
-            return res.status(200).json(socialMediaStaff);
-        }
-
         const allBiz = await prisma.business.findMany();
         
         const managerBizArray = managerBusinessType ? String(managerBusinessType).split(',').map(b => b.trim().toLowerCase()).filter(Boolean) : [];
@@ -282,15 +252,10 @@ exports.createStaff = async (req, res) => {
         
         const isTopLevel = checkIsTopLevel(role);
 
-        let finalDepartment = isTopLevel ? (department || 'Administration') : ((role === 'Coordinator' || role === 'Paper Marker' ? 'Class Coordination' : (role === 'Caller' ? 'Call Center' : department)));
+        let finalDepartment = department || (role === 'Coordinator' ? 'Class Coordination' : null);
         let finalBusiness = (!isTopLevel) ? businessType : null;
         if (!isTopLevel && (!finalBusiness || String(finalBusiness).trim() === '') && req.user?.businessType) {
             finalBusiness = req.user.businessType;
-        }
-
-        // Force department to Social Media if role is Social Media Manager or Staff
-        if (role === 'Social Media Manager' || role === 'Social Media Staff') {
-            finalDepartment = 'Social Media';
         }
 
         const newStaff = await prisma.user.create({
@@ -313,11 +278,7 @@ exports.updateStaff = async (req, res) => {
         
         const isTopLevel = checkIsTopLevel(role);
 
-        let finalDepartment = isTopLevel ? (department || 'Administration') : ((role === 'Coordinator' || role === 'Paper Marker' ? 'Class Coordination' : (role === 'Caller' ? 'Call Center' : department)));
-        
-        if (role === 'Social Media Manager' || role === 'Social Media Staff') {
-            finalDepartment = 'Social Media';
-        }
+        let finalDepartment = department || (role === 'Coordinator' ? 'Class Coordination' : null);
 
         let updateData = { 
             firstName, lastName, phone, nic, role, 

@@ -4,7 +4,9 @@
    ========================================================================== */
 
 /* --- LIGHT TOKENS --- */
-html[data-theme="bento"], html[data-theme="light"], :root[data-theme="light"] {
+html[data-theme="bento"],
+html[data-theme="light"],
+:root[data-theme="light"] {
   --bg: #FFF6EC;
   --panel: #FFFFFF;
   --card: #FFFFFF;
@@ -45,7 +47,12 @@ html[data-theme="bento"], html[data-theme="light"], :root[data-theme="light"] {
 }
 
 /* --- DARK TOKENS --- */
-html[data-theme="bento"].dark, html[data-theme="bento"][data-theme="dark"], html[data-theme="dark"], :root, :root[data-theme="dark"], html.dark {
+html[data-theme="bento"].dark,
+html[data-theme="bento"][data-theme="dark"],
+html[data-theme="dark"],
+:root,
+:root[data-theme="dark"],
+html.dark {
   --bg: #081022;
   --panel: #0D1830;
   --card: #111E38;
@@ -172,11 +179,9 @@ html[data-theme="bento"] aside nav button.active {
    ========================================================================== */
 
 /* 1. Clear dark gradients on containers in light mode */
-:is(html[data-theme="bento"]:not(.dark), html[data-theme="light"], :root[data-theme="light"]) :is(
-  [class*="bg-gradient-to-b"], [class*="bg-gradient-to-r"],
+:is(html[data-theme="bento"]:not(.dark), html[data-theme="light"], :root[data-theme="light"]) :is([class*="bg-gradient-to-b"], [class*="bg-gradient-to-r"],
   [class*="bg-gradient-to-br"], [class*="bg-gradient-to-tr"],
-  [class*="bg-gradient-to-t"], [class*="bg-gradient-to-bl"]
-):not(button):not(a):not([class*="btn"]):not([class*="badge"]):not([class*="pill"]):not([class*="from-purple-600"]) {
+  [class*="bg-gradient-to-t"], [class*="bg-gradient-to-bl"]):not(button):not(a):not([class*="btn"]):not([class*="badge"]):not([class*="pill"]):not([class*="from-purple-600"]) {
   background-image: none !important;
   background-color: var(--tile) !important;
   box-shadow: var(--tile-shadow) !important;
@@ -189,8 +194,7 @@ html[data-theme="bento"] aside nav button.active {
 }
 
 /* 2. Re-map ALL dark backgrounds to clean tiles */
-:is(html[data-theme="bento"]:not(.dark), html[data-theme="light"], :root[data-theme="light"]) :is(
-  [class*="bg-slate-900"], [class*="bg-slate-800"], [class*="bg-slate-700"],
+:is(html[data-theme="bento"]:not(.dark), html[data-theme="light"], :root[data-theme="light"]) :is([class*="bg-slate-900"], [class*="bg-slate-800"], [class*="bg-slate-700"],
   [class*="bg-[#0f172a]"], [class*="bg-[#0F172A]"], [class*="bg-[#1e293b]"],
   [class*="bg-[#1E293B]"], [class*="bg-[#131d36]"], [class*="bg-[#1a233d]"],
   [class*="bg-[#1a2430]"], [class*="bg-[#0a0f1c]"], [class*="bg-[#090E17]"],
@@ -200,18 +204,15 @@ html[data-theme="bento"] aside nav button.active {
   [class*="bg-[#0B101E]"], [class*="bg-[#0b141a]"], [class*="bg-[#020603]"],
   [class*="bg-[#010804]"], [class*="bg-white/5"], [class*="bg-white/10"],
   [class*="bg-white/15"], [class*="bg-white/20"], [class*="bg-black/20"],
-  [class*="bg-black/40"], [class*="bg-black/60"], [class*="bg-black/80"]
-):not(button):not(a):not([class*="btn"]):not([class*="badge"]):not(.sm48-dark-sidebar):not(.sm48-dark-sidebar *):not(.dark-preserve):not(.dark-preserve *):not(.bento-hero-tile):not(.bento-hero-tile *) {
+  [class*="bg-black/40"], [class*="bg-black/60"], [class*="bg-black/80"]):not(button):not(a):not([class*="btn"]):not([class*="badge"]):not(.sm48-dark-sidebar):not(.sm48-dark-sidebar *):not(.dark-preserve):not(.dark-preserve *):not(.bento-hero-tile):not(.bento-hero-tile *) {
   background-color: var(--tile) !important;
   background-image: none !important;
   box-shadow: var(--tile-shadow) !important;
 }
 
 /* 3. Inset boxes (nested inside cards, inputs, manager boxes, stat containers) */
-:is(html[data-theme="bento"]:not(.dark), html[data-theme="light"], :root[data-theme="light"]) :is(
-  [class*="bg-slate-950"], [class*="bg-black/30"], [class*="bg-black/50"],
-  input:not([type="checkbox"]):not([type="radio"]), select, textarea
-):not(.sm48-dark-sidebar):not(.sm48-dark-sidebar *):not(.bento-hero-tile):not(.bento-hero-tile *):not(.bento-programme-banner):not(.bento-programme-banner *):not(.dark-preserve):not(.dark-preserve *) {
+:is(html[data-theme="bento"]:not(.dark), html[data-theme="light"], :root[data-theme="light"]) :is([class*="bg-slate-950"], [class*="bg-black/30"], [class*="bg-black/50"],
+  input:not([type="checkbox"]):not([type="radio"]), select, textarea):not(.sm48-dark-sidebar):not(.sm48-dark-sidebar *):not(.bento-hero-tile):not(.bento-hero-tile *):not(.bento-programme-banner):not(.bento-programme-banner *):not(.dark-preserve):not(.dark-preserve *) {
   background-color: var(--inset) !important;
   background-image: none !important;
   border-color: var(--line) !important;
@@ -222,6 +223,7 @@ html[data-theme="bento"] aside nav button.active {
   background-color: #D1FAE5 !important;
   border-color: #6EE7B7 !important;
 }
+
 :is(html[data-theme="bento"]:not(.dark), html[data-theme="light"], :root[data-theme="light"]) :is([class*="bg-emerald-950"], [class*="bg-emerald-900"], [class*="bg-green-950"]):not(.bento-hero-tile):not(.bento-hero-tile *):not(.bento-programme-banner):not(.bento-programme-banner *):not(.dark-preserve):not(.dark-preserve *) :is([class*="text-emerald-"], [class*="text-green-"]) {
   color: #047857 !important;
   font-weight: 800 !important;
@@ -231,6 +233,7 @@ html[data-theme="bento"] aside nav button.active {
   background-color: #EDE9FE !important;
   border-color: #C4B5FD !important;
 }
+
 :is(html[data-theme="bento"]:not(.dark), html[data-theme="light"], :root[data-theme="light"]) :is([class*="bg-purple-950"], [class*="bg-purple-900"], [class*="bg-indigo-950"]):not(.bento-hero-tile):not(.bento-hero-tile *):not(.bento-programme-banner):not(.bento-programme-banner *):not(.dark-preserve):not(.dark-preserve *) :is([class*="text-purple-"], [class*="text-indigo-"]) {
   color: #6D28D9 !important;
   font-weight: 800 !important;
@@ -240,6 +243,7 @@ html[data-theme="bento"] aside nav button.active {
   background-color: #E0F2FE !important;
   border-color: #7DD3FC !important;
 }
+
 :is(html[data-theme="bento"]:not(.dark), html[data-theme="light"], :root[data-theme="light"]) :is([class*="bg-blue-950"], [class*="bg-blue-900"], [class*="bg-cyan-950"], [class*="bg-sky-950"]):not(.bento-hero-tile):not(.bento-hero-tile *):not(.bento-programme-banner):not(.bento-programme-banner *):not(.dark-preserve):not(.dark-preserve *) :is([class*="text-blue-"], [class*="text-cyan-"], [class*="text-sky-"]) {
   color: #0284C7 !important;
   font-weight: 800 !important;
@@ -249,6 +253,7 @@ html[data-theme="bento"] aside nav button.active {
   background-color: #FEF3C7 !important;
   border-color: #FCD34D !important;
 }
+
 :is(html[data-theme="bento"]:not(.dark), html[data-theme="light"], :root[data-theme="light"]) :is([class*="bg-amber-950"], [class*="bg-amber-900"], [class*="bg-yellow-950"]) :is([class*="text-amber-"], [class*="text-yellow-"]) {
   color: #B45309 !important;
   font-weight: 800 !important;
@@ -258,23 +263,20 @@ html[data-theme="bento"] aside nav button.active {
   background-color: #FEE2E2 !important;
   border-color: #FCA5A5 !important;
 }
+
 :is(html[data-theme="bento"]:not(.dark), html[data-theme="light"], :root[data-theme="light"]) :is([class*="bg-red-950"], [class*="bg-red-900"], [class*="bg-rose-950"]) :is([class*="text-red-"], [class*="text-rose-"]) {
   color: #DC2626 !important;
   font-weight: 800 !important;
 }
 
 /* 5. Remap border colors */
-:is(html[data-theme="bento"]:not(.dark), html[data-theme="light"], :root[data-theme="light"]) :is(
-  [class*="border-slate-"], [class*="border-gray-"], [class*="border-zinc-"],
-  [class*="border-white/"], [class*="border-black/"], [class*="border-[#"]
-):not([class*="border-emerald-"]):not([class*="border-green-"]):not([class*="border-red-"]):not([class*="border-blue-"]):not([class*="border-purple-"]):not([class*="border-amber-"]):not([class*="border-brand-accent"]):not(.sm48-dark-sidebar):not(.sm48-dark-sidebar *):not(.bento-hero-tile):not(.bento-hero-tile *):not(.bento-programme-banner):not(.bento-programme-banner *):not(.dark-preserve):not(.dark-preserve *) {
+:is(html[data-theme="bento"]:not(.dark), html[data-theme="light"], :root[data-theme="light"]) :is([class*="border-slate-"], [class*="border-gray-"], [class*="border-zinc-"],
+  [class*="border-white/"], [class*="border-black/"], [class*="border-[#"]):not([class*="border-emerald-"]):not([class*="border-green-"]):not([class*="border-red-"]):not([class*="border-blue-"]):not([class*="border-purple-"]):not([class*="border-amber-"]):not([class*="border-brand-accent"]):not(.sm48-dark-sidebar):not(.sm48-dark-sidebar *):not(.bento-hero-tile):not(.bento-hero-tile *):not(.bento-programme-banner):not(.bento-programme-banner *):not(.dark-preserve):not(.dark-preserve *) {
   border-color: var(--line) !important;
 }
 
 /* 6. Text Contrast in Light Mode (Hero tiles & Programme banners exempt) */
-:is(html[data-theme="bento"]:not(.dark), html[data-theme="light"], :root[data-theme="light"]) :is(
-  .text-white, .text-slate-100, .text-slate-200, .text-gray-100, .text-gray-200
-):not([class*="bg-emerald-"]):not([class*="bg-green-"]):not([class*="bg-red-"]):not([class*="bg-blue-"]):not([class*="bg-purple-"]):not([class*="bg-brand-accent"]):not(button):not(button *):not(aside):not(aside *):not(.sm48-dark-sidebar):not(.sm48-dark-sidebar *):not(.bento-hero-tile):not(.bento-hero-tile *):not(.bento-programme-banner):not(.bento-programme-banner *):not(.dark-preserve):not(.dark-preserve *) {
+:is(html[data-theme="bento"]:not(.dark), html[data-theme="light"], :root[data-theme="light"]) :is(.text-white, .text-slate-100, .text-slate-200, .text-gray-100, .text-gray-200):not([class*="bg-emerald-"]):not([class*="bg-green-"]):not([class*="bg-red-"]):not([class*="bg-blue-"]):not([class*="bg-purple-"]):not([class*="bg-brand-accent"]):not(button):not(button *):not(aside):not(aside *):not(.sm48-dark-sidebar):not(.sm48-dark-sidebar *):not(.bento-hero-tile):not(.bento-hero-tile *):not(.bento-programme-banner):not(.bento-programme-banner *):not(.dark-preserve):not(.dark-preserve *) {
   color: var(--text) !important;
 }
 
@@ -287,18 +289,14 @@ html[data-theme="bento"] aside nav button.active {
 }
 
 /* Keep white text on solid colored buttons & badges */
-html[data-theme="bento"] :is(
-  [class*="bg-emerald-5"], [class*="bg-emerald-6"], [class*="bg-green-5"], [class*="bg-green-6"],
+html[data-theme="bento"] :is([class*="bg-emerald-5"], [class*="bg-emerald-6"], [class*="bg-green-5"], [class*="bg-green-6"],
   [class*="bg-red-5"], [class*="bg-red-6"], [class*="bg-rose-5"], [class*="bg-rose-6"],
   [class*="bg-blue-5"], [class*="bg-blue-6"], [class*="bg-sky-5"], [class*="bg-sky-6"],
   [class*="bg-indigo-5"], [class*="bg-indigo-6"], [class*="bg-purple-5"], [class*="bg-purple-6"],
-  [class*="bg-amber-5"], [class*="bg-amber-6"], [class*="bg-brand-accent"]
-) :is(.text-white, span, svg, p),
-html[data-theme="bento"] button:is(
-  [class*="bg-emerald-"], [class*="bg-green-"], [class*="bg-red-"], [class*="bg-rose-"],
+  [class*="bg-amber-5"], [class*="bg-amber-6"], [class*="bg-brand-accent"]) :is(.text-white, span, svg, p),
+html[data-theme="bento"] button:is([class*="bg-emerald-"], [class*="bg-green-"], [class*="bg-red-"], [class*="bg-rose-"],
   [class*="bg-blue-"], [class*="bg-sky-"], [class*="bg-indigo-"], [class*="bg-purple-"],
-  [class*="bg-brand-accent"], [class*="bg-gradient-to"]
-) {
+  [class*="bg-brand-accent"], [class*="bg-gradient-to"]) {
   color: #FFFFFF !important;
 }
 
