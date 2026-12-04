@@ -164,6 +164,26 @@ function sameSubjectInBatch(a, b) {
 }
 
 /**
+ * Courses a monthly payment really paid for.
+ * Course rows are re-used across months, AND the mobile app sometimes sends the student's
+ * OLD months' course ids with a new payment. When a payment mixes courses of its own group
+ * with courses of other groups, the AMOUNT decides:
+ *   6811 paid 8000 = only the November-group courses (Media+Sinhala+Geo) → own only
+ *   4093 pays the same re-used rows every month + one new row → amount = all → all count
+ */
+function thisMonthCourses(payment, paidCourses) {
+    const own = paidCourses.filter((pc) => pc.groupId === payment.groupId);
+    if (own.length === 0 || own.length === paidCourses.length) return paidCourses;
+    const amount = Number(payment.amount);
+    if (!amount && amount !== 0) return own;
+    const { coursePrice, dedupeByName } = require('../payments/pricing');
+    const total = (list) => dedupeByName(list).reduce((sum, c) => sum + coursePrice(c, payment.groupId), 0);
+    const ownTotal = total(own);
+    const allTotal = total(paidCourses);
+    return Math.abs(amount - allTotal) < Math.abs(amount - ownTotal) ? paidCourses : own;
+}
+
+/**
  * Does one payment cover this course? Returns a reason string, or null.
  *
  * @param {object} payment
@@ -187,7 +207,10 @@ function paymentCoversCourse(payment, course, paidCourseById) {
         // The payment IS for this month (same group). Course rows are re-used across months
         // (course 545 made in August is priced in the September/October groups), so the paid
         // course's own groupId can be another month. Same subject + same class type is enough.
-        if (paidCourses.some((pc) => batchIdOf(pc) === batchIdOf(course) && sameSubjectInBatch(pc, course))) {
+        // BUT the mobile app also sends the student's OLD months' course ids with a new payment
+        // (paid Rs.8000 = Nov Media+Sinhala+Geo, list also had Sept Political). When the payment
+        // has courses of its own month, only those count.
+        if (thisMonthCourses(payment, paidCourses).some((pc) => batchIdOf(pc) === batchIdOf(course) && sameSubjectInBatch(pc, course))) {
             return 'monthly:same-subject-this-month';
         }
         return null;
@@ -241,6 +264,7 @@ function accessibleCourseIds(candidateCourses, payments, paidCourseById, overdue
 }
 
 module.exports = {
+    thisMonthCourses,
     PAYMENT_TYPE,
     STATUS,
     parseSubjects,
